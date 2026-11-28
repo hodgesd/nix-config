@@ -61,6 +61,7 @@
       # Hyper key (shift + ctrl + alt + cmd) shortcuts
       # Cursor
       shift + ctrl + alt + cmd - a : open -b com.todesktop.230313mzl4w4u92
+      shift + ctrl + alt + cmd - r : open -b com.apple.reminders
     '';
   };
 }
