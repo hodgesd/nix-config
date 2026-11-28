@@ -5,6 +5,9 @@
 , ...
 }: {
   home-manager.users.${config.majordouble.user} = {
+    # Caps Lock accepts already-held modifiers ("optional": any). Without it,
+    # Cmd or Fn pressed first passes a real Caps Lock through instead of meh, so
+    # e.g. Hyper+R reaches the front app as Cmd+R.
     xdg.configFile."karabiner/karabiner.json" = {
       text = ''
               {
@@ -28,7 +31,10 @@
                           "description": "Caps Lock: tap = toggle, hold = meh",
                           "manipulators": [
                             {
-                              "from": { "key_code": "caps_lock" },
+                              "from": {
+                                "key_code": "caps_lock",
+                                "modifiers": { "optional": ["any"] }
+                              },
                               "to": [{
                                 "key_code": "left_shift",
                                 "modifiers": ["left_control", "left_option"]
