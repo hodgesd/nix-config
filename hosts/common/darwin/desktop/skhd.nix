@@ -36,29 +36,31 @@
     # skhd reads ~/.config/skhd/skhdrc before ~/.skhdrc
     home.file.".config/skhd/skhdrc".text = ''
       # Meh key (shift + ctrl + alt) shortcuts
-      # Bundle ID, not app name: the cask renamed "T3 Code (Alpha)" to "(Beta)".
+      # Bundle IDs, not app names: names change (the cask renamed "T3 Code
+      # (Alpha)" to "(Beta)"); IDs don't. Find one: `osascript -e 'id of app "Name"'`.
       shift + ctrl + alt - a : open -b com.t3tools.t3code
-      shift + ctrl + alt - s : open -a "Safari"
-      shift + ctrl + alt - d : open -a "Drafts"
-      shift + ctrl + alt - t : open -a "Ghostty"
-      shift + ctrl + alt - o : open -a "Obsidian"
-      shift + ctrl + alt - c : open -a "Claude"
-      shift + ctrl + alt - f : open -a "Finder"
-      shift + ctrl + alt - h : open -a "Telegram"
+      shift + ctrl + alt - s : open -b com.apple.Safari
+      shift + ctrl + alt - d : open -b com.agiletortoise.Drafts-OSX
+      shift + ctrl + alt - t : open -b com.mitchellh.ghostty
+      shift + ctrl + alt - o : open -b md.obsidian
+      shift + ctrl + alt - c : open -b com.anthropic.claudefordesktop
+      shift + ctrl + alt - f : open -b com.apple.finder
+      shift + ctrl + alt - h : open -b ru.keepcoder.Telegram
       shift + ctrl + alt - m : open -b com.apple.MobileSMS
       shift + ctrl + alt - i : open -b com.apple.systempreferences
       shift + ctrl + alt - g : open "https://status.jaguar-duckbill.ts.net"
-      shift + ctrl + alt - n : open -a "Notes"
-      shift + ctrl + alt - e : open -a "Mail"
+      shift + ctrl + alt - n : open -b com.apple.Notes
+      shift + ctrl + alt - e : open -b com.apple.mail
       # Play/pause media key (F8). skhd swallows the matched event, so this
       # opens Music without also toggling playback.
       shift + ctrl + alt - play : open -b com.apple.Music
 
       # Open Vivaldi in a private window
-      shift + ctrl + alt - x : open -a "Vivaldi" --args --incognito
+      shift + ctrl + alt - x : open -b com.vivaldi.Vivaldi --args --incognito
 
       # Hyper key (shift + ctrl + alt + cmd) shortcuts
-      shift + ctrl + alt + cmd - a : open -a "Cursor"
+      # Cursor
+      shift + ctrl + alt + cmd - a : open -b com.todesktop.230313mzl4w4u92
     '';
   };
 }
