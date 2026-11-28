@@ -50,6 +50,9 @@
       shift + ctrl + alt - g : open "https://status.jaguar-duckbill.ts.net"
       shift + ctrl + alt - n : open -a "Notes"
       shift + ctrl + alt - e : open -a "Mail"
+      # Play/pause media key (F8). skhd swallows the matched event, so this
+      # opens Music without also toggling playback.
+      shift + ctrl + alt - play : open -b com.apple.Music
 
       # Open Vivaldi in a private window
       shift + ctrl + alt - x : open -a "Vivaldi" --args --incognito
