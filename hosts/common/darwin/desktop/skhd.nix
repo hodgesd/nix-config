@@ -54,14 +54,14 @@
       # Play/pause media key (F8). skhd swallows the matched event, so this
       # opens Music without also toggling playback.
       shift + ctrl + alt - play : open -b com.apple.Music
-      # Reminders is on Meh+Fn: plain Meh+R belongs to the Reminders MenuBar app
-      # (set in that app, not here), and Hyper+R force-reloads T3 Code.
-      fn + shift + ctrl + alt - r : open -b com.apple.reminders
 
       # Open Vivaldi in a private window
       shift + ctrl + alt - x : open -b com.vivaldi.Vivaldi --args --incognito
 
       # Hyper key (shift + ctrl + alt + cmd) shortcuts
+      # Reminders is on Hyper: plain Meh+R belongs to the Reminders MenuBar app
+      # (set in that app, not here).
+      shift + ctrl + alt + cmd - r : open -b com.apple.reminders
       # Cursor
       shift + ctrl + alt + cmd - a : open -b com.todesktop.230313mzl4w4u92
     '';
