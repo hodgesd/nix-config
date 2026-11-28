@@ -127,4 +127,9 @@ in {
       harddisk = "never";
     };
   };
+
+  # The mbp SSHes in from Ghostty; without its terminfo, TERM=xterm-ghostty
+  # garbles zsh's line redraws. Ghostty.app's own copy lives in the app
+  # bundle, which SSH logins never search. Same fix as the NixOS hosts.
+  environment.systemPackages = [pkgs.ghostty-bin.terminfo];
 }
