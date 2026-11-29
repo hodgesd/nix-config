@@ -78,6 +78,9 @@ Proxmox job (Datacenter → Backup), set up 2026-11-29:
 | Mode / compression | snapshot / zstd |
 | Destination | `unas-vm-backups` |
 | Retention | keep last 4 |
+| First run | 2026-11-29, 10 min, `TASK OK`: 8.9 GB (100), 31.7 GB (101), 0.9 GB (102) |
+
+Four copies at that size come to about 170 GB on the NAS.
 
 The NAS side is a shared drive `VMBackups` (SMB Trash off, so pruned
 backups free their space; no NAS snapshots) and a Basic user
@@ -89,8 +92,10 @@ Why a separate drive: a VM image holds that VM's keys and logins, so the
 accounts that write to `Backups` (Home Assistant, `nixos-infra`) must not
 be able to read it.
 
-**Nothing alerts if this job fails or stops running.** Check now and then
-that the newest files are recent, on `hp-mini`:
+Proxmox mails each result to root's address (target `mail-to-root`);
+whether that mail reaches you is unverified. **Nothing else alerts if this
+job fails or stops running.** Check now and then that the newest files are
+recent, on `hp-mini`:
 
 ```bash
 pvesm list unas-vm-backups
