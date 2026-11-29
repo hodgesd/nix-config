@@ -4,7 +4,8 @@ The `nixos-infra` VM (Proxmox guest on the HP mini PC; tailnet
 `nixos-infra-1`, 100.98.163.36, LAN 192.168.1.216) is managed by this
 repo: `hosts/nixos/nixos-infra/`. `/etc/nixos` on the VM is just a
 pointer README — **this repo is authoritative**. Deploy from the Mac
-with `just deploy` (see [Deploying](#deploying)).
+with `just deploy` (see [Deploying](#deploying)). The Proxmox host itself
+is documented in [HP-MINI.md](HP-MINI.md).
 
 > Migrated 2026-07-26 from the channel-based `hodgesd/homelab` repo
 > (now archived). Pre-flake config preserved on the VM at
@@ -89,7 +90,9 @@ a PR after you tick them on the Dependency Dashboard issue. Merging does
 not deploy anything. Weekly routine: read the PR → merge → `git pull` →
 `just deploy-check` → `just deploy` → watch Gatus. Rollback: `git revert`
 the merge, `just deploy`. Snapshot the VM first for a major bump of a
-stateful service (actual, adguard, changedetection, ntfy). Disable: delete
+stateful service (actual, adguard, changedetection, ntfy), and delete the
+snapshot once verified (old ones fill the host's disk, see
+[HP-MINI.md](HP-MINI.md#storage)). Disable: delete
 `.github/workflows/renovate.yaml` (and the `RENOVATE_TOKEN` secret).
 
 **Monitoring (Gatus, on this host):** `gatus.nix` — native `services.gatus`,
@@ -268,10 +271,12 @@ re-encrypts on save), then `just deploy`.
    (`HC_BACKUP_PING_URL`, success + `/fail`); see Monitoring above.
 2. **NAS snapshots**: `backups` share daily 05:00, keep 64 (~2 months).
    Restore a file = browse the snapshot in UniFi Drive.
-3. **Proxmox vzdump** (weekly, mode=snapshot → NAS): whole-VM archive.
-   Guest agent enabled in NixOS (`services.qemuGuest.enable`); tick
-   "QEMU Guest Agent" in VM Options. Restore = pick archive → Restore →
-   boot.
+3. **Proxmox vzdump** (Sundays 04:30, mode=snapshot → NAS share
+   `VMBackups`, keep 4): whole-VM archive. Set up 2026-11-29; this page
+   claimed it before then, but no job existed. Nothing alerts if it fails
+   — see [HP-MINI.md](HP-MINI.md#backups). Guest agent enabled in NixOS
+   (`services.qemuGuest.enable`); tick "QEMU Guest Agent" in VM Options.
+   Restore = pick archive → Restore → boot.
 
 **Deliberately NOT backed up:** `/var/lib/easy-afd` (refresh scripts
 rebuild it; `alternates.pickle` is pandas-version-coupled — NEVER copy
