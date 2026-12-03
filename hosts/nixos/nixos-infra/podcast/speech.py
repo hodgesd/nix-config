@@ -74,6 +74,11 @@ _BOILERPLATE_RE = re.compile(
     r"|\b(next|previous) (article|post):",
     re.I,
 )
+# A newsletter plug that is a whole sentence, so the rule above keeps it
+# (Slate: "Sign up for the Slatest to get … delivered to your inbox daily.").
+# Only short paragraphs: a story about newsletters may say it in passing.
+_NEWSLETTER_RE = re.compile(r"\bdelivered to your inbox\b", re.I)
+NEWSLETTER_WORDS = 40
 # Press-release end marks ("-end-" on NASA, "###" by US convention):
 # what follows is the media contact block.
 _END_MARKS = {"-end-", "- end -", "###"}
@@ -354,6 +359,8 @@ def _tidy(blocks: list[Block], title: str) -> list[Block]:
             continue
         if b.kind == "para":
             if _BOILERPLATE_RE.search(text) and (len(text.split()) <= 15 or ":" in text[:20]):
+                continue
+            if _NEWSLETTER_RE.search(text) and len(text.split()) <= NEWSLETTER_WORDS:
                 continue
             if re.search(r"\bvisit:?$", text):
                 continue  # "For more information, visit:" whose URL was dropped

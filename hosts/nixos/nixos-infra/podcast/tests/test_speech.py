@@ -171,6 +171,18 @@ def test_furniture_labels_go_but_sentences_that_start_alike_stay() -> None:
         assert furniture not in text
 
 
+def test_newsletter_plug_goes_even_as_a_full_sentence() -> None:
+    article = speech.from_text(
+        "Sign up for the Slatest to get the most insightful analysis, criticism, and advice "
+        "out there, delivered to your inbox daily.\n\n"
+        "More than 350 schools in the Las Vegas district are attempting a grand experiment.",
+        "School Days",
+    )
+    text = "\n".join(t for t, _ in speech.to_pieces(article))
+    assert "Slatest" not in text
+    assert "More than 350 schools" in text
+
+
 def test_shared_link_with_a_headline_is_queued_as_the_link() -> None:
     # What a news app's Share Sheet hands the Shortcut: headline, then link.
     shared = "The incoming class of U.S. senators is full of historic firsts https://n.pr/4oQx1"
