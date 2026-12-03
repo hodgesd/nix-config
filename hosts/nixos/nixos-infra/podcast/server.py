@@ -306,12 +306,29 @@ def fetch(url: str, context: ssl.SSLContext | None = None, timeout: float = 30) 
     return data.decode(charset, errors="replace")
 
 
+# Apple News's share link (https://apple.news/<id>) is a stub page whose
+# script sends a browser on to the publisher's own URL; without a
+# browser, read the URL out of that script. A News+ story has no
+# publisher URL to send it to.
+_APPLE_NEWS_RE = re.compile(r'redirectToUrlAfterTimeout\(\s*"(https?://[^"]+)"')
+
+
+def publisher_url(url: str) -> str:
+    """`url`, or for an apple.news link the publisher URL it points to."""
+    if urllib.parse.urlsplit(url).hostname != "apple.news":
+        return url
+    if match := _APPLE_NEWS_RE.search(fetch(url)):
+        return match.group(1)
+    raise speech.ExtractionError("Apple News link has no publisher URL (an Apple News+ story?)")
+
+
 def read_url(url: str) -> speech.Article:
     """The article at `url`. A paywalled page is read from archive.today's
     newest snapshot instead, and with no usable snapshot the job fails:
     reading the teaser aloud would publish an episode that stops mid-story.
     Paywalled means under MIN_WORDS, a 401/402/403, or speech.teaser().
     """
+    url = publisher_url(url)
     direct: speech.Article | None = None
     try:
         html = fetch(url)

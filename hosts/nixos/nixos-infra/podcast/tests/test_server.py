@@ -183,3 +183,31 @@ def test_failed_job_alerts_ntfy_with_the_reason(
 
     monkeypatch.setattr(server.urllib.request, "urlopen", offline)
     server.alert_failure(job, "x")  # logged, not raised
+
+
+APPLE_NEWS = "https://apple.news/A0HVIZGbbRUyr5gN6fgMNeQ"
+
+
+def apple_news_stub(target: str) -> str:
+    """The relevant part of the page apple.news served on 2026-12-03."""
+    return (
+        "<html><head><title>Briefing — Slate</title></head><body><script>"
+        f'redirectToUrlAfterTimeout("{target}", 0);</script></body></html>'
+    )
+
+
+def test_apple_news_link_is_read_from_the_publisher(
+    monkeypatch: pytest.MonkeyPatch, server: ModuleType
+) -> None:
+    asked = serve(monkeypatch, server, {APPLE_NEWS: apple_news_stub(ARTICLE), ARTICLE: page(700)})
+    assert server.read_url(APPLE_NEWS).words == 700
+    assert asked == [APPLE_NEWS, ARTICLE]
+
+
+def test_apple_news_plus_story_fails_without_asking_the_archive(
+    monkeypatch: pytest.MonkeyPatch, server: ModuleType
+) -> None:
+    asked = serve(monkeypatch, server, {APPLE_NEWS: "<html><body>Open in News</body></html>"})
+    with pytest.raises(server.speech.ExtractionError, match="Apple News\\+"):
+        server.read_url(APPLE_NEWS)
+    assert asked == [APPLE_NEWS]

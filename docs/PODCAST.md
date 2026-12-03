@@ -35,6 +35,12 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   settings → turn on **Notifications**. It fires only once Overcast has the
   episode, so "ready" is true when it arrives. A failed ping is logged and
   the episode still appears on Overcast's next poll.
+- **Apple News** (`publisher_url` in server.py): an `apple.news/<id>`
+  share link is a stub page whose script redirects a browser to the
+  publisher's URL; the worker reads that URL out of the script and
+  fetches the article from the publisher (paywall handling as below).
+  An Apple News+ story has no publisher URL, so it fails with that
+  reason before any TTS.
 - **Extraction**: trafilatura. A page that yields under 200 words
   (paywall, login wall, not an article) fails the job with the reason
   kept in the `jobs` table; nothing broken is published.
