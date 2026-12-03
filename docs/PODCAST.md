@@ -64,7 +64,8 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   the `jobs` table.
 - **Cleanup for speech** (`speech.py`, deterministic, no LLM): link text
   kept and URLs dropped; footnote markers, reference sections, images and
-  captions, share/subscribe/next-article furniture, nav crumbs and
+  captions, share/subscribe/next-article furniture, newsletter plugs
+  ("… delivered to your inbox daily."), nav crumbs and
   link-only lists dropped; every code block becomes "Code sample omitted.";
   inline code read as words; headings become a short spoken line with
   pauses around it; press releases stop at `-end-`; an intro line
