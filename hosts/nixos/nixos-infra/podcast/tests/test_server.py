@@ -130,6 +130,22 @@ def test_paywall_without_a_snapshot_fails_before_any_speech(
     )
 
 
+def test_archive_captcha_is_named_in_the_reason(
+    monkeypatch: pytest.MonkeyPatch, server: ModuleType
+) -> None:
+    captcha = (
+        "<html><head><title>archive.ph</title></head><body><h2>One more step</h2>"
+        "<p>Please complete the security check to access archive.ph</p>"
+        '<div class="g-recaptcha"></div></body></html>'
+    )
+    serve(monkeypatch, server, {ARTICLE: page(350, head=TEASER_HEAD), SNAPSHOT: captcha})
+    with pytest.raises(server.speech.ExtractionError) as caught:
+        server.read_url(ARTICLE)
+    assert str(caught.value) == (
+        "paywalled: 350 of its 1115 words are free; archive.today: asked for a CAPTCHA"
+    )
+
+
 def test_hard_paywall_status_tries_the_snapshot_but_other_errors_do_not(
     monkeypatch: pytest.MonkeyPatch, server: ModuleType
 ) -> None:
