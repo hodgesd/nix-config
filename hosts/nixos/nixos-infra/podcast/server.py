@@ -282,6 +282,7 @@ ARCHIVE_TIMEOUT = 90
 TLS12 = ssl.create_default_context()
 TLS12.maximum_version = ssl.TLSVersion.TLSv1_2
 PAYWALL_STATUSES = {401, 402, 403}
+ARCHIVE_CAPTCHA = "complete the security check to access"
 
 
 def fetch(url: str, context: ssl.SSLContext | None = None, timeout: float = 30) -> str:
@@ -344,6 +345,11 @@ def read_url(url: str) -> speech.Article:
         why = str(e)
     try:
         snapshot = fetch(f"{ARCHIVE}/newest/{url}", TLS12, ARCHIVE_TIMEOUT)
+        # As of 2026-12-03 archive.today answers nixos-infra with a 200
+        # reCAPTCHA page instead of the snapshot; say so rather than
+        # "only N words extracted", which blames the article.
+        if ARCHIVE_CAPTCHA in snapshot:
+            raise speech.ExtractionError("asked for a CAPTCHA")  # handler adds `why`
         # Not re-checked with speech.teaser: archive.today strips the JSON-LD
         # that carries wordCount, and NYT's count can run 2x high anyway.
         article = speech.extract_html(snapshot, url)

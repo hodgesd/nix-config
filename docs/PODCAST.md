@@ -57,6 +57,12 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   fetch is pinned to TLS 1.2, and its first byte can take 30+ s (90 s
   timeout). The Wayback Machine had no copy of, or answered 429 for,
   every paywalled article tried on 2026-11-13, so it isn't consulted.
+  As of 2026-12-03 archive.today answers nixos-infra's lookups of saved
+  pages with a reCAPTCHA page (200, "complete the security check")
+  instead of the snapshot, so paywalled articles fail with
+  "archive.today: asked for a CAPTCHA" until it stops; a page it never
+  saved still answers 404. A site behind a Cloudflare challenge (the
+  St. Louis Business Journal) answers 403 and takes this path too.
 - **Failure alert**: every failed job posts to ntfy topic `podcast`
   (`https://ntfy.jaguar-duckbill.ts.net`, same server as Gatus, own topic)
   with the reason; tapping it opens the article. Subscribe to `podcast` in
