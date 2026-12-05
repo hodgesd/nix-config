@@ -1,12 +1,15 @@
 # Self-hosted Renovate: opens the weekly "homelab images" PR for the compose
-# stack and the "flake inputs" PR for flake.lock (rules in renovate.json at
-# the repo root). Running it here instead of
+# stack, the "flake inputs" PR for flake.lock and the "github actions" PR for
+# the SHA-pinned actions in these workflows (rules in renovate.json at the
+# repo root). Running it here instead of
 # installing the hosted Renovate GitHub app keeps the whole thing in git —
 # disable by deleting this file. It only reads registries and opens PRs;
 # nothing touches the VM until `just deploy`.
 #
 # Needs one secret: RENOVATE_TOKEN, a fine-grained PAT scoped to THIS repo
-# with Contents RW, Pull requests RW, Issues RW (Dependency Dashboard). A PAT
+# with Contents RW, Pull requests RW, Issues RW (Dependency Dashboard),
+# Workflows RW (GitHub refuses pushes that edit .github/workflows without
+# it, so the action-pin updates need it). A PAT
 # rather than GITHUB_TOKEN so Eval/Build actually run on the PRs it opens
 # (PRs from GITHUB_TOKEN never trigger other workflows).
 name: Renovate 🔁
