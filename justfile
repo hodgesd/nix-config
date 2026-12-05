@@ -67,6 +67,15 @@ deploy target_host="nixos-infra" action="switch" ssh_dest="root@100.98.163.36":
     [ "$rc" -eq 0 ] \
       || { echo 'activation unit failed; check: journalctl -u nixos-deploy'; exit 1; }
     ssh {{ssh_dest}} "readlink /run/current-system"
+    # switch can't swap the running kernel, and Renovate's flake.lock PR
+    # moves it without saying so. Read-only, and never fails the deploy.
+    if changed=$(ssh {{ssh_dest}} "for f in kernel kernel-modules initrd; do \
+      [ \"\$(readlink -f /run/booted-system/\$f)\" = \"\$(readlink -f '$out'/\$f)\" ] \
+        || printf '%s ' \$f; done"); then
+      [ -z "$changed" ] || echo "==> reboot needed: ${changed% } changed since boot"
+    else
+      echo '==> could not compare the kernel with the booted one; check by hand'
+    fi
   else
     ssh {{ssh_dest}} "'$out/bin/switch-to-configuration' {{action}}"
   fi
