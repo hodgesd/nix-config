@@ -36,6 +36,16 @@
   # Accept any 2xx, following redirects (adguard answers 302 → 200).
   http2xx = ["[STATUS] >= 200" "[STATUS] < 300"];
 
+  # The TLS cert has more than a week left. Every cert checked with this
+  # renews itself with about a third of its lifetime to go: NixOS ACME's
+  # lego --dynamic for the hdgs.me names (proxy.nix, bj-drill.nix), and
+  # tailscaled for the sidecars. That is 30 days on today's 90-day Let's
+  # Encrypt certs and still 15 on the 45-day ones LE plans by 2028, so a
+  # healthy cert never gets near a week. Failing this means renewal has
+  # been broken for a week or more, with a week left to fix it before
+  # browsers refuse the site. (A failed renewal itself pages nowhere.)
+  certValid = "[CERTIFICATE_EXPIRATION] > 168h";
+
   # One alert channel for everything; thresholds come from default-alert.
   alerts = [{type = "ntfy";}];
 
@@ -213,7 +223,7 @@ in {
           (http "nixos-infra" "ntfy" "http://ntfy.jaguar-duckbill.ts.net/dashboard" [])
           (http "nixos-infra" "adguard" "https://adguard.jaguar-duckbill.ts.net" [])
           (http "nixos-infra" "homepage" "https://homepage.jaguar-duckbill.ts.net" [])
-          (http "nixos-infra" "librespeed" "https://librespeed.jaguar-duckbill.ts.net" ["[CERTIFICATE_EXPIRATION] > 72h"])
+          (http "nixos-infra" "librespeed" "https://librespeed.jaguar-duckbill.ts.net" [certValid])
           (http "nixos-infra" "metube" "https://metube.jaguar-duckbill.ts.net" [])
         ]
         # Every sidecar declared in sidecars.nix with a gatus name
@@ -227,13 +237,34 @@ in {
           # proves the app answered, not just that the socket is open.
           (http "nixos-infra" "hn-summaries" "http://nixos-infra-1.jaguar-duckbill.ts.net:8090/healthz" ["[BODY].ok == true"])
           # Public name: DNS + nginx + the LE cert + the app in one poll.
-          (http "nixos-infra" "easy-afd" "https://afd.hdgs.me/healthz" [])
+          (http "nixos-infra" "easy-afd" "https://afd.hdgs.me/healthz" [certValid])
           # Static site (bj-drill.nix): the title proves nginx is serving
           # the app, not a default page.
-          (http "nixos-infra" "bj-drill" "https://21.hdgs.me/" ["[BODY] == pat(*Basic Strategy Drill*)"])
+          (http "nixos-infra" "bj-drill" "https://21.hdgs.me/" ["[BODY] == pat(*Basic Strategy Drill*)" certValid])
           # Its hand log (bj-drill-api): answers through nginx, so this also
           # proves the /api/ proxy, and [BODY].ok only comes from the app.
           (http "nixos-infra" "bj-drill-api" "https://21.hdgs.me/api/healthz" ["[BODY].ok == true"])
+          # The hdgs.me registration itself. If it lapses, afd, 21 and the
+          # Fastmail mail go with it. .me has no RDAP server, so Gatus falls
+          # back to WHOIS (whois.nic.me), which its whois library parses —
+          # checked against .me domains with the version Gatus 5.36 vendors,
+          # 2026-12-05. It has to be the bare domain: for a subdomain that
+          # lookup returns no date and no error, which reads as "expired",
+          # so this can't ride on the afd check. The HTTP answer is ignored
+          # (only conditions decide), so the apex needs no website.
+          # 1h because Gatus refuses [DOMAIN_EXPIRATION] under 5m; it caches
+          # the WHOIS answer for days regardless. A week, like certValid:
+          # if this pages in a normal year, the registrar auto-renews later
+          # than that — lower it then.
+          {
+            group = "nixos-infra";
+            name = "hdgs.me-domain";
+            url = "https://hdgs.me";
+            interval = "1h";
+            client.timeout = "45s";
+            conditions = ["[DOMAIN_EXPIRATION] > 168h"];
+            inherit alerts;
+          }
           # Is Easy A/FD's data current? Same URL as the check above, which
           # only asks whether the app answers — and it answers 200 with
           # five-week-old data, as it did through September 2026. The app

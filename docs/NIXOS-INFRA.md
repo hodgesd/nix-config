@@ -99,7 +99,9 @@ snapshot once verified (old ones fill the host's disk, see
 monitors declared in Nix, SQLite history under `/var/lib/gatus`, dashboard
 at **https://status.jaguar-duckbill.ts.net** through the `ts-status`
 sidecar. Pings the mini and the NAS and polls all eight compose apps and Easy A/FD by their
-tailnet/public names.
+tailnet/public names. The afd/21 and librespeed checks also fail with under a
+week left on the TLS cert, and `hdgs.me-domain` with under a week left on
+the domain registration (WHOIS); a failed ACME renewal pages nothing itself.
 Alerts go to ntfy topic `gatus` after 3 consecutive failures, resolved after
 2 successes. Uptime Kuma (2026-08 → 2026-09-06, on the mini) was replaced
 after a side-by-side trial; `docs/GATUS-EVAL.md` has the mapping and the
