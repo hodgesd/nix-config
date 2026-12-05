@@ -29,20 +29,20 @@ jobs:
       matrix:
         host: [mbp, mini, air]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # flake.nix has a private input; nix cannot evaluate a darwin host
       # without being able to read it.
       - uses: ./.github/actions/private-flake-key
         with:
           key: ${{ secrets.BILLFILER_DEPLOY_KEY }}
-      - uses: DeterminateSystems/nix-installer-action@v16
+      - uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
         with:
           # agent-workbench-client.nix installs herdr (a Rust+Zig source
           # build) on mbp/air; numtide's cache turns it into a download.
           extra-conf: |
             extra-substituters = https://cache.numtide.com
             extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
-      - uses: cachix/cachix-action@v15
+      - uses: cachix/cachix-action@ad2ddac53f961de1989924296a1f236fcfbaa4fc # v15
         with:
           name: hodgesd-nix-config
           # No authToken on purpose, and it is not an oversight: pulling from a
@@ -72,13 +72,13 @@ jobs:
       matrix:
         host: [nixos-infra, t3-code]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # flake.nix has a private input; nix cannot evaluate a darwin host
       # without being able to read it.
       - uses: ./.github/actions/private-flake-key
         with:
           key: ${{ secrets.BILLFILER_DEPLOY_KEY }}
-      - uses: DeterminateSystems/nix-installer-action@v16
+      - uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
         with:
           # The llm-agents input (agent-workbench.nix) ships herdr as a
           # Rust+Zig source build; numtide's cache turns that into a
@@ -86,7 +86,7 @@ jobs:
           extra-conf: |
             extra-substituters = https://cache.numtide.com
             extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
-      - uses: cachix/cachix-action@v15
+      - uses: cachix/cachix-action@ad2ddac53f961de1989924296a1f236fcfbaa4fc # v15
         with:
           name: hodgesd-nix-config
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
