@@ -44,12 +44,17 @@
 # does not delete users); remove with `sudo sysadminctl -deleteUser t3agent`.
 {
   pkgs,
-  unstablePkgs,
+  inputs,
   ...
 }: let
   user = "t3agent";
   id = 510; # uid and gid; 501/502 are the human accounts
   home = "/Users/${user}";
+  claudeCode =
+    (import inputs.nixpkgs-unstable {
+      inherit (pkgs.stdenv.hostPlatform) system;
+      config.allowUnfree = true;
+    }).claude-code;
   t3Home = "${home}/.t3";
 in {
   users.knownUsers = [user];
@@ -75,9 +80,10 @@ in {
     ];
     # What agents and the one-time install need. claude-code comes from
     # unstable: the API rejects old clients for new models (stable's
-    # 2.1.223 failed with "2.1.280 or newer is required"). Store-pinned;
+    # 2.1.223 failed with "2.1.280 or newer is required"). Imported here
+    # rather than via unstablePkgs, which has no allowUnfree. Store-pinned;
     # update with the flake, not claude's own updater.
-    packages = (with pkgs; [nodejs_22 git gh jq just]) ++ [unstablePkgs.claude-code];
+    packages = (with pkgs; [nodejs_22 git gh jq just]) ++ [claudeCode];
   };
 
   launchd.daemons.t3-server.serviceConfig = {
