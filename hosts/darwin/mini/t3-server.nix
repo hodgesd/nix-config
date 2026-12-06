@@ -42,7 +42,11 @@
 # Disable: drop this file from default.nix's imports, then
 # `tailscale serve --https=8324 off`. The user and its home stay (nix-darwin
 # does not delete users); remove with `sudo sysadminctl -deleteUser t3agent`.
-{pkgs, ...}: let
+{
+  pkgs,
+  unstablePkgs,
+  ...
+}: let
   user = "t3agent";
   id = 510; # uid and gid; 501/502 are the human accounts
   home = "/Users/${user}";
@@ -69,9 +73,11 @@ in {
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICqtGYhL9lNLBifxD6zjgV89isCQacI54IKFIgj8dxTA agent@t3-code"
     ];
-    # What agents and the one-time install need. claude-code matches the VM
-    # (store-pinned; update with the flake, not claude's own updater).
-    packages = with pkgs; [nodejs_22 claude-code git gh jq just];
+    # What agents and the one-time install need. claude-code comes from
+    # unstable: the API rejects old clients for new models (stable's
+    # 2.1.223 failed with "2.1.280 or newer is required"). Store-pinned;
+    # update with the flake, not claude's own updater.
+    packages = (with pkgs; [nodejs_22 git gh jq just]) ++ [unstablePkgs.claude-code];
   };
 
   launchd.daemons.t3-server.serviceConfig = {
