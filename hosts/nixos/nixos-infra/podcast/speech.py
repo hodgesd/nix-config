@@ -20,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
+import lxml.html  # trafilatura's own parser, already in its closure
 import trafilatura
 
 CODE_NOTE = "Code sample omitted."
@@ -124,8 +125,28 @@ class TooShort(ExtractionError):
 # ── Extraction ──────────────────────────────────────────────────────────
 
 
+# Ars Technica splits a story into several div.post-content blocks with an
+# ad between each; trafilatura keeps the biggest one and drops the rest
+# (304 of 972 words on 2026-12-06). Pages with one block are untouched.
+_POST_CONTENT = "//div[contains(concat(' ', normalize-space(@class), ' '), ' post-content ')]"
+
+
+def _join_split_body(html: str) -> str:
+    if html.count("post-content") < 2:
+        return html
+    root = lxml.html.fromstring(html)
+    parts = root.xpath(_POST_CONTENT)
+    if len(parts) < 2:
+        return html
+    for part in parts[1:]:
+        parts[0].extend(list(part))
+        part.drop_tree()
+    return lxml.html.tostring(root, encoding="unicode")
+
+
 def extract_html(html: str, url: str = "") -> Article:
     """Article from a fetched page. Raises ExtractionError on junk."""
+    html = _join_split_body(html)
     html = _FIGCAPTION_RE.sub("", html)
     html = _PRE_RE.sub(f"<p>{_CODE_MARKER}</p>", html)
     html = _INLINE_CODE_RE.sub("", html)
