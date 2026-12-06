@@ -6,7 +6,7 @@ These workflows verify this config so breakage shows up before `darwin-rebuild s
 |---|---|---|---|
 | `eval.yaml` | every push / PR | Linux (free, fast) | Evaluates every host. Catches syntax errors, bad options, module conflicts, per-host metadata branches. No build. |
 | `build.yaml` | `flake.lock` change, nightly, manual | macOS | Full `nix build` of every host (macOS runners for the Macs, Linux for the NixOS VMs); pushes the NixOS results to Cachix. The Macs only pull: their closures contain the private billfiler source and the cache is public. |
-| `renovate.yaml` | weekly, manual | Linux | Self-hosted Renovate: one grouped PR for the homelab compose images and one for `flake.lock` inputs (rules in `/renovate.json`), both gated by Eval/Build. |
+| `renovate.yaml` | weekly, manual | Linux | Self-hosted Renovate: one grouped PR for the homelab compose images, one for `flake.lock` inputs and one for the GitHub Actions these workflows use (rules in `/renovate.json`), all gated by Eval/Build. |
 
 ## One-time setup
 
@@ -45,7 +45,7 @@ nix.settings = {
 token that can open PRs and the Dependency Dashboard issue. Create a
 **fine-grained** PAT at <https://github.com/settings/personal-access-tokens/new>
 scoped to **this repository only** with Contents *read/write*, Pull requests
-*read/write*, Issues *read/write*, then:
+*read/write*, Issues *read/write*, Workflows *read/write*, then:
 
 ```bash
 gh secret set RENOVATE_TOKEN
@@ -53,6 +53,13 @@ gh secret set RENOVATE_TOKEN
 
 Trigger a first run with `gh workflow run renovate.yaml` — it opens the
 Dependency Dashboard issue and the first grouped PR if anything is behind.
+
+Workflows is needed because every `uses:` in these workflows is pinned to a
+commit SHA (a tag can be repointed at new code, and these jobs hold the
+Cachix push token and the billfiler deploy key), and Renovate keeps those
+SHAs current by editing `.github/workflows/`. GitHub refuses that push from a
+token without it, so without it the "github actions" PR never opens. Pin a
+new action the same way: `owner/repo@<full sha> # vX.Y.Z`.
 
 ### 5. billfiler deploy key
 

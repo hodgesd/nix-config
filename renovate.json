@@ -1,8 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Weekly update PR for the homelab compose images, run by .github/workflows/renovate.yaml (its cron is the schedule — no `schedule` here, so a manual dispatch also opens PRs). flake.lock is bumped by lockFileMaintenance (`nix flake update`, the same thing the retired update-flake-lock workflow did) in its own PR; each input follows the branch named in its `ref`, so release branches are never crossed. Merging does not deploy — run `just deploy` afterwards.",
-  "extends": ["config:recommended"],
-  "enabledManagers": ["docker-compose", "nix"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "enabledManagers": ["docker-compose", "nix", "github-actions"],
+  "github-actions": {
+    "description": "The CI jobs hold CACHIX_AUTH_TOKEN (push to a public cache) and BILLFILER_DEPLOY_KEY, and a third-party action runs with whatever secrets its job has. A tag can be moved to new code at any time, so every `uses:` is pinned to a full commit SHA with the version as a comment (helpers:pinGitHubActionDigests). Renovate updates the SHA and comment together; editing .github/workflows needs the RENOVATE_TOKEN to carry the Workflows permission (.github/workflows/README.md)."
+  },
   "nix": {
     "description": "The nix manager is beta and ships enabled: false; listing it in enabledManagers is not enough (first run on 2026-09-28 extracted only docker-compose).",
     "enabled": true
@@ -21,6 +24,11 @@
       "description": "One PR per week for everything non-major, so there is a single item to review.",
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
       "groupName": "homelab images"
+    },
+    {
+      "description": "Action bumps get their own weekly PR: they change CI, not a host, so they need no deploy and should not ride along with the images.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
     },
     {
       "description": "Major versions can carry migrations for stateful services; wait until ticked on the Dependency Dashboard.",
