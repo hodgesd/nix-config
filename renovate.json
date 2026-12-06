@@ -1,23 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Weekly update PR for the homelab compose images, run by .github/workflows/renovate.yaml (its cron is the schedule — no `schedule` here, so a manual dispatch also opens PRs). flake.lock is bumped by lockFileMaintenance (`nix flake update`, the same thing the retired update-flake-lock workflow did) in its own PR; each input follows the branch named in its `ref`, so release branches are never crossed. Merging does not deploy — run `just deploy` afterwards.",
+  "description": "Weekly update PRs for the homelab compose images and the GitHub Actions pins, run by .github/workflows/renovate.yaml (its cron is the schedule — no `schedule` here, so a manual dispatch also opens PRs). flake.lock is not Renovate's: update-flake-lock.yaml does it with the billfiler deploy key Renovate's container can't use. Merging does not deploy — run `just deploy` afterwards.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "enabledManagers": ["docker-compose", "nix", "github-actions"],
+  "enabledManagers": ["docker-compose", "github-actions"],
   "github-actions": {
-    "description": "The CI jobs hold CACHIX_AUTH_TOKEN (push to a public cache) and BILLFILER_DEPLOY_KEY, and a third-party action runs with whatever secrets its job has. A tag can be moved to new code at any time, so every `uses:` is pinned to a full commit SHA with the version as a comment (helpers:pinGitHubActionDigests). Renovate updates the SHA and comment together; editing .github/workflows needs the RENOVATE_TOKEN to carry the Workflows permission (.github/workflows/README.md)."
-  },
-  "nix": {
-    "description": "The nix manager is beta and ships enabled: false; listing it in enabledManagers is not enough (first run on 2026-09-28 extracted only docker-compose).",
-    "enabled": true
-  },
-  "lockFileMaintenance": {
-    "description": "Every flake input here tracks a branch, not a pinned rev, and Renovate only opens per-input PRs for rev-pinned inputs (second run on 2026-09-28: 'no results that look like a version', no PR). Branch-tracking inputs are refreshed by running `nix flake update` under lockFileMaintenance. 'at any time' so a manual dispatch also runs it; the workflow cron is the real schedule.",
-    "enabled": true,
-    "schedule": ["at any time"],
-    "commitMessageAction": "update flake.lock"
+    "description": "The CI jobs hold CACHIX_AUTH_TOKEN (push to a public cache) and BILLFILER_DEPLOY_KEY, and a third-party action runs with whatever secrets its job has. A tag can be moved to new code at any time, so every `uses:` is pinned to a full commit SHA with the version as a comment (helpers:pinGitHubActionDigests). Renovate updates the SHA and comment together; editing .github/workflows needs the deps bot's Workflows permission (.github/workflows/README.md)."
   },
   "timezone": "America/Chicago",
   "labels": ["dependencies"],
+  "reviewers": ["hodgesd"],
   "dependencyDashboard": true,
   "packageRules": [
     {

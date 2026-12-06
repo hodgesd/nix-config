@@ -86,14 +86,18 @@ Per-app notes:
 **Image updates (Renovate):** self-hosted in `.github/workflows/renovate.yaml`,
 rules in `renovate.json` at the repo root. Every Monday it opens ONE grouped PR ("homelab images") with all
 minor/patch/digest bumps and their release notes; major versions only get
-a PR after you tick them on the Dependency Dashboard issue. Merging does
+a PR after you tick them on the Dependency Dashboard issue. The PRs come
+from the deps bot and request your review (setup:
+[.github/workflows/README.md](../.github/workflows/README.md)); a separate
+Monday job (`update-flake-lock.yaml`) opens the flake.lock PR, which moves
+the kernel — `just deploy` then prints "reboot needed". Merging does
 not deploy anything. Weekly routine: read the PR → merge → `git pull` →
 `just deploy-check` → `just deploy` → watch Gatus. Rollback: `git revert`
 the merge, `just deploy`. Snapshot the VM first for a major bump of a
 stateful service (actual, adguard, changedetection, ntfy), and delete the
 snapshot once verified (old ones fill the host's disk, see
 [HP-MINI.md](HP-MINI.md#storage)). Disable: delete
-`.github/workflows/renovate.yaml` (and the `RENOVATE_TOKEN` secret).
+`.github/workflows/renovate.yaml`.
 
 **Monitoring (Gatus, on this host):** `gatus.nix` — native `services.gatus`,
 monitors declared in Nix, SQLite history under `/var/lib/gatus`, dashboard

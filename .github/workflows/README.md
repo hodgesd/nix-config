@@ -6,12 +6,14 @@ These workflows verify this config so breakage shows up before `darwin-rebuild s
 |---|---|---|---|
 | `eval.yaml` | every push / PR | Linux (free, fast) | Evaluates every host. Catches syntax errors, bad options, module conflicts, per-host metadata branches. No build. |
 | `build.yaml` | `flake.lock` change, nightly, manual | macOS | Full `nix build` of every host (macOS runners for the Macs, Linux for the NixOS VMs); pushes the NixOS results to Cachix. The Macs only pull: their closures contain the private billfiler source and the cache is public. |
-| `renovate.yaml` | weekly, manual | Linux | Self-hosted Renovate: one grouped PR for the homelab compose images, one for `flake.lock` inputs and one for the GitHub Actions these workflows use (rules in `/renovate.json`), all gated by Eval/Build. |
+| `renovate.yaml` | weekly, manual | Linux | Self-hosted Renovate: one grouped PR for the homelab compose images and one for the GitHub Actions these workflows use (rules in `/renovate.json`), both gated by Eval/Build. |
+| `update-flake-lock.yaml` | weekly, manual | Linux | `nix flake update` as one PR, gated by Eval/Build. Needs the billfiler deploy key, which is why Renovate doesn't do it. |
 
 ## One-time setup
 
-`build.yaml` needs the Cachix cache, `renovate.yaml` needs a PAT, and both
-`eval.yaml` and `build.yaml` need the billfiler deploy key (step 5).
+`build.yaml` needs the Cachix cache, `renovate.yaml` and
+`update-flake-lock.yaml` need the deps bot (step 4), and every job that
+evaluates the flake needs the billfiler deploy key (step 5).
 
 ### 1. Create a free Cachix cache
 
@@ -39,20 +41,38 @@ nix.settings = {
 };
 ```
 
-### 4. Renovate token
+### 4. Deps bot (GitHub App)
 
-`renovate.yaml` runs Renovate itself (no hosted app to install), so it needs a
-token that can open PRs and the Dependency Dashboard issue. Create a
-**fine-grained** PAT at <https://github.com/settings/personal-access-tokens/new>
-scoped to **this repository only** with Contents *read/write*, Pull requests
-*read/write*, Issues *read/write*, Workflows *read/write*, then:
+`renovate.yaml` and `update-flake-lock.yaml` open their PRs as a GitHub App
+you own, not as you. PRs opened under your own login (a PAT) never notify
+you; that is how the image and flake.lock PRs sat unread from October to
+December 2026. As a bot, every PR requests your review. An app token also
+makes Eval/Build run on those PRs (a `GITHUB_TOKEN` PR would not), and each
+run gets a fresh one-hour token limited to this repo.
 
-```bash
-gh secret set RENOVATE_TOKEN
-```
-
-Trigger a first run with `gh workflow run renovate.yaml` — it opens the
-Dependency Dashboard issue and the first grouped PR if anything is behind.
+1. <https://github.com/settings/apps/new>. Name: anything unique, e.g.
+   `hodgesd-deps`. Homepage URL: this repo. Webhook: untick **Active**.
+2. Repository permissions (Renovate's documented set, minus the optional
+   Administration, Dependabot alerts and Merge queues): Checks, Commit
+   statuses, Contents, Issues, Pull requests and Workflows all
+   *read/write*; Metadata *read* (automatic). Organization permissions:
+   none. "Only on this account". Create.
+3. On the app's page, copy the **Client ID**, then:
+   ```bash
+   gh variable set DEPS_BOT_CLIENT_ID --body '<client id>'
+   ```
+4. **Generate a private key**; it downloads a `.pem`. Store it and delete
+   the file:
+   ```bash
+   gh secret set DEPS_BOT_PRIVATE_KEY < ~/Downloads/<app>.*.private-key.pem
+   rm ~/Downloads/<app>.*.private-key.pem
+   ```
+5. **Install App** → your account → **Only select repositories** →
+   `nix-config`.
+6. `gh workflow run renovate.yaml && gh workflow run update-flake-lock.yaml`.
+   Renovate opens a new Dependency Dashboard issue under the bot's name;
+   close the old one (#54). Then delete the `RENOVATE_TOKEN` secret and
+   revoke that PAT.
 
 Workflows is needed because every `uses:` in these workflows is pinned to a
 commit SHA (a tag can be repointed at new code, and these jobs hold the
@@ -109,9 +129,8 @@ gh secret list --repo hodgesd/nix-config | grep BILLFILER
 a named error if the secret is missing, rather than letting nix die on an
 opaque credential prompt.
 
-**Renovate does not get this key.** Its `lockFileMaintenance` runs
+**Renovate does not get this key.** Its `lockFileMaintenance` ran
 `nix flake update` inside the Renovate container, which cannot see the
-runner's `~/.ssh`, so the weekly `flake.lock` PR will stop being opened. Fix
-it by running `just update` by hand, or drop `"nix"` from `enabledManagers` in
-`/renovate.json` so Renovate only tracks the compose images and the lockfile
-is a manual job.
+runner's `~/.ssh`, and failed every week from 2026-11-08 without a PR. So
+flake.lock belongs to `update-flake-lock.yaml`, which installs the key like
+Eval/Build do, and Renovate no longer runs its `nix` manager.
