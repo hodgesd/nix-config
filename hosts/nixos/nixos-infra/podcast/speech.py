@@ -100,6 +100,7 @@ class Article:
     site: str = ""
     url: str = ""
     blocks: list[Block] = field(default_factory=list)
+    warning: str = ""  # published anyway, but ntfy is told (see incomplete)
 
     @property
     def words(self) -> int:
@@ -209,6 +210,29 @@ def teaser(html: str, article: Article) -> str | None:
     if not match or article.words >= int(match.group(1)) * TEASER_SHARE:
         return None
     return f"paywalled: {article.words} of its {match.group(1)} words are free"
+
+
+# Extraction kept 90-109% of the words in a page's <article> paragraphs on
+# nine news sites and the fixtures (2026-12-06); Ars Technica's split story
+# came out at 31% before its blocks were joined. Under this share, warn.
+COMPLETE_SHARE = 0.6
+
+
+def incomplete(html: str, article: Article) -> str | None:
+    """Why `article` may have lost part of the story, else None.
+
+    Compares it with the words in the page's <article> paragraphs. A page
+    without an <article> element, or one lxml can't parse, isn't checked:
+    this only warns, so it must never fail an episode.
+    """
+    try:
+        paras = lxml.html.fromstring(html).xpath("//p[ancestor::article]")
+    except ValueError:  # e.g. an XML encoding declaration in a str
+        return None
+    on_page = sum(len(p.text_content().split()) for p in paras)
+    if not on_page or article.words >= on_page * COMPLETE_SHARE:
+        return None
+    return f"may be incomplete: read {article.words} of about {on_page} words on the page"
 
 
 # A share with a URL and at most this many other words is a link, not text
