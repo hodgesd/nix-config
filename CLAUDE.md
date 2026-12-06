@@ -216,6 +216,12 @@ byte-for-byte as generated on the VM — don't format it.
 
 - `system.stateVersion` (NixOS) and HM `home.stateVersion` are pinned
   deliberately — never bump them on existing machines.
+- Fleet rules are eval-time assertions in `modules/invariants.nix`
+  (imported by both builders): stateVersion pins per host, secrets only
+  under sops, and on NixOS the tailnet-only rules (firewall, no
+  `openFirewall`, no wildcard binds, Docker ports on loopback). A failing
+  one breaks `just build` and the Eval CI job; fix the config, or add a
+  commented allowlist entry if the exception is deliberate.
 - Changes in `darwin/defaults/` require rebuild + activation; some settings
   need logout/restart. Use `defaults read com.apple.domain` to discover keys.
 - Homebrew: nix manages the installation; `autoMigrate = true`,
@@ -288,7 +294,7 @@ hosts/
 home/
   default.nix                   # User config entry point (portable)
   modules/                      # Tool-specific configs (core, cli, services)
-modules/                        # Custom modules (swiftbar, wallpaper [darwin, on by default], nixos/{compose-stack,mcp-server})
+modules/                        # Custom modules (invariants, swiftbar, wallpaper [darwin, on by default], nixos/{compose-stack,mcp-server})
 stacks/                         # Docker compose files (homelab, podcast)
 scripts/                        # bootstrap.sh + audit helpers
 docs/                           # STRUCTURE, ADDING_MACHINE, CUSTOMIZATION,

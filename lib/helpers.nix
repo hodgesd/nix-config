@@ -31,6 +31,9 @@ in {
           # modules read the `machine` specialArg directly.
           ./options.nix
           {config.majordouble.user = username;}
+          # Fleet rules as assertions (stateVersion pins, secrets; network
+          # rules on NixOS). Kept in sync with mkNixos below.
+          ../modules/invariants.nix
           ../hosts/common/common-packages.nix
           ../hosts/common/darwin-common.nix
           # Configure Nix settings
@@ -96,6 +99,7 @@ in {
         [
           ./options.nix
           {config.majordouble.user = username;}
+          ../modules/invariants.nix
           ../hosts/common/common-packages.nix
           ../hosts/common/nixos-common.nix
           # Unlike darwin, a NixOS host dir is required: it carries
