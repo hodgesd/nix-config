@@ -336,6 +336,7 @@ def read_url(url: str) -> speech.Article:
         direct = speech.extract_html(html, url)
         why = speech.teaser(html, direct)
         if why is None:
+            direct.warning = speech.incomplete(html, direct) or ""
             return direct
     except speech.TooShort as e:
         direct, why = e.article, str(e)
@@ -576,7 +577,7 @@ def process(job: sqlite3.Row) -> bool:
                 (reason[:1000], job["id"]),
             )
         log(f"failed id={job['id']} reason={reason[:300]!r}")
-        alert_failure(job, reason)
+        alert(job, reason)
         return False
     with db() as conn:
         conn.execute(
@@ -589,6 +590,9 @@ def process(job: sqlite3.Row) -> bool:
         f"done id={job['id']} words={article.words} audio={duration:.0f}s "
         f"took={took:.0f}s ({duration / took:.1f}x real time) title={article.title!r}"
     )
+    if article.warning:
+        log(f"warning id={job['id']} {article.warning}")
+        alert(job, article.warning, "Maybe incomplete")
     return True
 
 
@@ -609,17 +613,18 @@ def ping_overcast() -> None:
         log(f"Overcast ping failed: {e}")  # Overcast still finds it on its next poll
 
 
-def alert_failure(job: sqlite3.Row, reason: str) -> None:
-    """Push a failed job to ntfy: a send that never becomes an episode would
-    otherwise fail silently. Tapping the alert opens the article. JSON
-    publish because ntfy's header form can't carry a non-Latin-1 title."""
+def alert(job: sqlite3.Row, reason: str, verdict: str = "Not read aloud") -> None:
+    """Push a failed job, or an episode that may be missing part of the
+    story, to ntfy: either would otherwise go unnoticed. Tapping the alert
+    opens the article. JSON publish because ntfy's header form can't carry
+    a non-Latin-1 title."""
     if not (NTFY_URL and NTFY_TOPIC):
         return
     url = job["url"] or ""
     label = job["title"] or (urllib.parse.urlsplit(url).hostname or "pasted text")
     alert: dict[str, Any] = {
         "topic": NTFY_TOPIC,
-        "title": f"Not read aloud: {label.removeprefix('www.')}",
+        "title": f"{verdict}: {label.removeprefix('www.')}",
         "message": reason[:1000],
         "tags": ["warning"],
     }

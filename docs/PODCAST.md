@@ -67,9 +67,18 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   St. Louis Business Journal) answers 403 and takes this path too.
 - **Failure alert**: every failed job posts to ntfy topic `podcast`
   (`https://ntfy.jaguar-duckbill.ts.net`, same server as Gatus, own topic)
-  with the reason; tapping it opens the article. Subscribe to `podcast` in
-  the ntfy app to get it. A failed post is logged; the reason is still in
-  the `jobs` table.
+  with the reason ("Not read aloud: <site>"); tapping it opens the article.
+  A failed post is logged; the reason is still in the `jobs` table.
+- **Incomplete alert**: an episode that reads under 60% of the words in
+  the page's `<article>` paragraphs is still published, and ntfy gets
+  "Maybe incomplete: <site>" with both counts. Normal pages extract
+  90–109% of that count (nine news sites and the fixtures, 2026-12-06);
+  Ars Technica's split story came out at 31% before it was fixed. Pages
+  without an `<article>` element and archive.today snapshots aren't
+  checked. To get both alerts on an iPhone or Apple-silicon Mac: ntfy app →
+  + → topic `podcast`, *Use another server*
+  `https://ntfy.jaguar-duckbill.ts.net`, with Tailscale connected (the
+  push arrives via ntfy.sh; the app fetches the message over the tailnet).
 - **Cleanup for speech** (`speech.py`, deterministic, no LLM): link text
   kept and URLs dropped; footnote markers, reference sections, images and
   captions, share/subscribe/next-article furniture, newsletter plugs

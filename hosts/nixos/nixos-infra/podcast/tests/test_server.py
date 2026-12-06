@@ -182,9 +182,7 @@ def test_failed_job_alerts_ntfy_with_the_reason(
 
     monkeypatch.setattr(server.urllib.request, "urlopen", urlopen)
     job = {"url": ARTICLE, "title": ""}
-    server.alert_failure(
-        job, "paywalled: 350 of its 1115 words are free; archive.today has no snapshot"
-    )
+    server.alert(job, "paywalled: 350 of its 1115 words are free; archive.today has no snapshot")
     assert sent[0].full_url == "https://ntfy.example"
     assert json.loads(sent[0].data) == {
         "topic": "podcast",
@@ -194,11 +192,14 @@ def test_failed_job_alerts_ntfy_with_the_reason(
         "click": ARTICLE,
     }
 
+    server.alert(job, "may be incomplete: read 304 of about 985 words", "Maybe incomplete")
+    assert json.loads(sent[1].data)["title"] == "Maybe incomplete: nytimes.com"
+
     def offline(request: urllib.request.Request, timeout: int) -> Response:
         raise OSError("network unavailable")
 
     monkeypatch.setattr(server.urllib.request, "urlopen", offline)
-    server.alert_failure(job, "x")  # logged, not raised
+    server.alert(job, "x")  # logged, not raised
 
 
 APPLE_NEWS = "https://apple.news/A0HVIZGbbRUyr5gN6fgMNeQ"
@@ -227,3 +228,10 @@ def test_apple_news_plus_story_fails_without_asking_the_archive(
     with pytest.raises(server.speech.ExtractionError, match="Apple News\\+"):
         server.read_url(APPLE_NEWS)
     assert asked == [APPLE_NEWS]
+
+
+def test_full_article_carries_no_warning(
+    monkeypatch: pytest.MonkeyPatch, server: ModuleType
+) -> None:
+    serve(monkeypatch, server, {ARTICLE: page(700)})
+    assert server.read_url(ARTICLE).warning == ""

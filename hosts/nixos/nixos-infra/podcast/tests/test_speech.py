@@ -241,3 +241,15 @@ def test_story_split_around_ads_is_read_whole() -> None:
     text = " ".join(b.text for b in speech.extract_html(html).blocks)
     for n in (1, 2, 3):
         assert f"Part {n} of the story" in text
+
+
+def test_episode_far_shorter_than_the_page_is_flagged() -> None:
+    para = "<p>" + "The controller cleared the flight to land. " * 10 + "</p>"  # 70 words
+    page = f"<html><body><article>{para * 14}</article><p>Footer text.</p></body></html>"
+    third = speech.Article("Ground stop", blocks=[speech.Block("para", "word " * 330)])
+    whole = speech.Article("Ground stop", blocks=[speech.Block("para", "word " * 950)])
+    assert speech.incomplete(page, third) == (
+        "may be incomplete: read 330 of about 980 words on the page"
+    )
+    assert speech.incomplete(page, whole) is None
+    assert speech.incomplete(page.replace("article>", "div>"), third) is None  # no <article>
