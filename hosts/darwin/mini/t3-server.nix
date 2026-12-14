@@ -50,11 +50,10 @@
   user = "t3agent";
   id = 510; # uid and gid; 501/502 are the human accounts
   home = "/Users/${user}";
-  claudeCode =
-    (import inputs.nixpkgs-unstable {
-      inherit (pkgs.stdenv.hostPlatform) system;
-      config.allowUnfree = true;
-    }).claude-code;
+  unstable = import inputs.nixpkgs-unstable {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config.allowUnfree = true;
+  };
   t3Home = "${home}/.t3";
 in {
   users.knownUsers = [user];
@@ -80,10 +79,14 @@ in {
     ];
     # What agents and the one-time install need. claude-code comes from
     # unstable: the API rejects old clients for new models (stable's
-    # 2.1.223 failed with "2.1.280 or newer is required"). Imported here
-    # rather than via unstablePkgs, which has no allowUnfree. Store-pinned;
-    # update with the flake, not claude's own updater.
-    packages = (with pkgs; [nodejs_22 git gh jq just]) ++ [claudeCode];
+    # 2.1.223 failed with "2.1.280 or newer is required"; 2.1.283 then
+    # failed for Sonnet 5.5, which needs 2.1.284+). Imported here rather
+    # than via unstablePkgs, which has no allowUnfree. codex is T3's Codex
+    # provider, from the same import so it comes prebuilt from
+    # cache.nixos.org (this host does not trust numtide's cache, so
+    # llm-agents would build from source). Store-pinned; update both with
+    # `nix flake update nixpkgs-unstable`, not their own updaters.
+    packages = (with pkgs; [nodejs_22 git gh jq just]) ++ (with unstable; [claude-code codex]);
   };
 
   launchd.daemons.t3-server.serviceConfig = {
