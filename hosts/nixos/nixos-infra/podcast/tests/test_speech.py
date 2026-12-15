@@ -218,3 +218,26 @@ def test_pasted_text_without_a_title_is_titled_from_its_first_line() -> None:
     assert (short.title, short.words) == ("Flaps lower the stall speed.", 5)
     code_only = speech.from_text("Run this command:\n\n```\necho hi\n```")  # still has words
     assert code_only.words == 3
+
+
+def test_story_split_around_ads_is_read_whole() -> None:
+    # Ars Technica's layout: one div.post-content per stretch of story,
+    # each in its own grid wrapper, with an ad slot between them.
+    def stretch(n: int) -> str:
+        para = f"<p>Part {n} of the story: " + "the controller cleared the flight to land. " * 12
+        return (
+            '<div class="my-2.5 mx-auto"><div class="relative">'
+            f'<div class="post-content post-content-double">{para}</p>{para}</p></div>'
+            "</div></div>"
+        )
+
+    ad = '<div class="ad-wrapper with-label"></div>'
+    html = (
+        "<html><head><title>Ground stop</title></head><body><main><article>"
+        "<header><h1>Ground stop</h1></header>"
+        + ad.join(stretch(n) for n in (1, 2, 3))
+        + "</article></main></body></html>"
+    )
+    text = " ".join(b.text for b in speech.extract_html(html).blocks)
+    for n in (1, 2, 3):
+        assert f"Part {n} of the story" in text
