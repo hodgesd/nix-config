@@ -347,7 +347,7 @@ def read_url(url: str) -> speech.Article:
         snapshot = fetch(f"{ARCHIVE}/newest/{url}", TLS12, ARCHIVE_TIMEOUT)
         # As of 2026-12-03 archive.today answers nixos-infra with a 200
         # reCAPTCHA page instead of the snapshot; say so rather than
-        # "only N words extracted", which blames the article.
+        # "only N words of article text found", which blames the article.
         if ARCHIVE_CAPTCHA in snapshot:
             raise speech.ExtractionError("asked for a CAPTCHA")  # handler adds `why`
         # Not re-checked with speech.teaser: archive.today strips the JSON-LD

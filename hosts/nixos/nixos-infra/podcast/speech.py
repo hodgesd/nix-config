@@ -23,7 +23,8 @@ from typing import Literal
 import trafilatura
 
 CODE_NOTE = "Code sample omitted."
-# Below this the page is a paywall stub, a login wall or not an article.
+# Below this, even after a favor_recall retry, the page is a paywall stub,
+# a login wall or not an article.
 MIN_WORDS = 200
 # Characters per Kokoro request. Kokoro-FastAPI re-chunks internally to
 # its 510-token model window, so this only bounds one HTTP request. A
@@ -126,6 +127,22 @@ class TooShort(ExtractionError):
 
 def extract_html(html: str, url: str = "") -> Article:
     """Article from a fetched page. Raises ExtractionError on junk."""
+    try:
+        return _extract(html, url, recall=False)
+    except TooShort:
+        # Broken markup can bury the article where trafilatura's default
+        # mode never looks: bjtonline.com leaves a <div> in its slide-out
+        # menu unclosed, lxml nests the whole page inside that <aside>, and
+        # the article (1,074 words) is pruned as page furniture, leaving 16
+        # words of menu (2026-12-17). favor_recall finds it. Not on a page
+        # marked not free: there recall finds the paywall's filler instead
+        # (AIN repeats a "continues for AIN Members" line past MIN_WORDS).
+        if _NOT_FREE_RE.search(html):
+            raise
+        return _extract(html, url, recall=True)
+
+
+def _extract(html: str, url: str, recall: bool) -> Article:
     html = _FIGCAPTION_RE.sub("", html)
     html = _PRE_RE.sub(f"<p>{_CODE_MARKER}</p>", html)
     html = _INLINE_CODE_RE.sub("", html)
@@ -141,6 +158,7 @@ def extract_html(html: str, url: str = "") -> Article:
         include_images=False,
         include_tables=False,
         include_comments=False,
+        favor_recall=recall,
     )
     if not xml:
         raise TooShort("no article text found on the page")
@@ -158,7 +176,10 @@ def extract_html(html: str, url: str = "") -> Article:
     )
     if article.words < MIN_WORDS:
         raise TooShort(
-            f"only {article.words} words extracted (paywall, login wall or not an article)",
+            # A guess, not a finding: name the paywall last so a reader who
+            # saw the whole article does not take it as the cause.
+            f"only {article.words} words of article text found"
+            " (not an article, a login wall, markup it could not read, or a paywall)",
             article,
         )
     return article
