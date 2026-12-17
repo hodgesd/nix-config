@@ -132,4 +132,25 @@ in {
   # garbles zsh's line redraws. Ghostty.app's own copy lives in the app
   # bundle, which SSH logins never search. Same fix as the NixOS hosts.
   environment.systemPackages = [pkgs.ghostty-bin.terminfo];
+
+  # Rejoin the tailnet after a reboot with nobody at the keyboard: the
+  # bridges are reached only through `tailscale serve` on this node. The
+  # Tailscale app runs only inside a login session, and its own "Launch at
+  # login" can be switched off, so a login agent opens it.
+  launchd.user.agents.tailscale-app = {
+    command = "/usr/bin/open -b io.tailscale.ipn.macsys";
+    serviceConfig.RunAtLoad = true;
+  };
+  # Opening the app doesn't reconnect it if it was stopped before. AlwaysOn
+  # connects on launch and hides Disconnect. The standalone app (the
+  # tailscale-app cask) reads this policy from user defaults as well as MDM.
+  # Disable: delete this line, then `defaults delete io.tailscale.ipn.macsys
+  # AlwaysOn.Enabled` on the mini.
+  system.defaults.CustomUserPreferences."io.tailscale.ipn.macsys"."AlwaysOn.Enabled" = true;
+
+  # A macOS update restarts the mini into the FileVault unlock screen (see
+  # the auto-login note above), leaving the bridges down until someone types
+  # the password. Install macOS updates by hand here, with
+  # `sudo fdesetup authrestart` for the reboot. Other Macs keep auto-install.
+  system.defaults.SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false;
 }
