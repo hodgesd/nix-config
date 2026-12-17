@@ -107,7 +107,7 @@ def test_pasted_markdown() -> None:
 
 
 def test_short_page_is_rejected() -> None:
-    with pytest.raises(speech.ExtractionError, match="words extracted"):
+    with pytest.raises(speech.ExtractionError, match="words of article text found"):
         speech.extract_html(
             "<html><body><article><h1>Subscribe to read</h1>"
             "<p>This story is for subscribers only. Log in to keep reading.</p>"
@@ -142,6 +142,29 @@ def test_teaser_needs_the_not_free_mark_and_a_word_count_it_falls_short_of() -> 
     assert speech.teaser(stl, speech.extract_html(stl)) is None
     free = page(350, '<script type="application/ld+json">{"wordCount":1115}</script>')
     assert speech.teaser(free, speech.extract_html(free)) is None
+
+
+def menu_left_open(words: int, head: str = "") -> str:
+    """page(), behind a menu that leaves a <div> unclosed (bjtonline.com):
+    lxml then nests the article inside the <aside> as menu furniture."""
+    return page(words, head).replace(
+        "<body>",
+        "<body><aside><section><div class='menu'>"
+        "<div><a href='/a'>Aircraft</a></div><div><a href='/f'>Flying</a></div>"
+        "</section></aside>",
+    )
+
+
+def test_article_buried_by_an_unclosed_menu_div_is_found() -> None:
+    article = speech.extract_html(menu_left_open(700))
+    assert article.title == "Briefing"
+    assert article.words >= 700
+
+
+def test_page_marked_not_free_gets_no_recall_retry() -> None:
+    # Recall would read AIN's repeated "continues for AIN Members" filler.
+    with pytest.raises(speech.TooShort):
+        speech.extract_html(menu_left_open(700, STL_HEAD))
 
 
 def test_short_page_keeps_what_it_found_for_the_snapshot() -> None:

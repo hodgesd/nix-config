@@ -41,9 +41,13 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   fetches the article from the publisher (paywall handling as below).
   An Apple News+ story has no publisher URL, so it fails with that
   reason before any TTS.
-- **Extraction**: trafilatura. A page that yields under 200 words
-  (paywall, login wall, not an article) fails the job with the reason
-  kept in the `jobs` table; nothing broken is published.
+- **Extraction**: trafilatura. A page that yields under 200 words is
+  extracted again with `favor_recall`, which finds an article that broken
+  markup buried in page furniture (bjtonline.com's unclosed menu `<div>`).
+  Pages marked `isAccessibleForFree: false` skip that retry, since recall
+  reads a paywall's filler as text (AIN). Still under 200 words (paywall,
+  login wall, not an article) fails the job with the reason kept in the
+  `jobs` table; nothing broken is published.
 - **Paywalls** (`read_url` in server.py): a page is treated as paywalled
   when it yields under 200 words, answers 401/402/403, or is a teaser:
   marked `isAccessibleForFree: false` with a declared `wordCount` the text
