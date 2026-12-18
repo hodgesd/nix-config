@@ -201,11 +201,16 @@
         "vivaldi"
         "whatcable"
         "xnapper"
-      ]
-      # Workstations only: GUI for coding agents (Codex / Claude Code), no use
-      # on the headless mini. Alpha and self-updating, hence the cask rather
-      # than nixpkgs' t3code (store-pinned, so its updater can't apply).
-      ++ lib.optionals (machine.primaryUse != "server") [
+        # T3 Code desktop client, on every Mac including the mini (2026-12-18).
+        # Self-updating beta, hence the cask rather than nixpkgs' t3code
+        # (store-pinned, so its updater can't apply). On the mini it runs as
+        # derrickhodges beside the t3agent server daemon (darwin/mini/
+        # t3-server.nix): separate HOME, so separate ~/.t3, and the app's
+        # backend scans upward from 3773 for a free port, so it lands on 3774+
+        # while the daemon holds 3773. Caveat: if the app launches while the
+        # daemon is down (mid-update), the app takes 3773 and the daemon's
+        # restart fails until the app quits; `tailscale serve` :8324 would
+        # then front the app's backend instead.
         "t3-code"
       ];
 
