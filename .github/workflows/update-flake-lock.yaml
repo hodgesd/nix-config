@@ -1,0 +1,49 @@
+# Weekly PR that runs `nix flake update`, gated by Eval/Build so a bad
+# nixpkgs bump shows red here instead of at deploy time. Each input follows
+# the branch in its flake.nix `ref`, so release branches are never crossed
+# (moving to the next NixOS release is a hand edit, see CLAUDE.md).
+#
+# Not Renovate's lockFileMaintenance: that runs inside Renovate's container,
+# which cannot read the private billfiler input, and from 2026-11-08 every
+# run failed on it without opening a PR. This job has the same deploy key as
+# Eval/Build. The PR is opened by the deps bot (README.md here) so it
+# requests your review and its checks run.
+#
+# Merging does not deploy: `just deploy` from a Mac afterwards, and watch
+# for its "reboot needed" line — this is the PR that moves the kernel.
+# Disable by deleting this file.
+name: Update flake.lock 🔄
+
+on:
+  schedule:
+    # Mondays 06:00 UTC, after Renovate's 05:30.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update flake.lock
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.DEPS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.DEPS_BOT_PRIVATE_KEY }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # `nix flake update` must fetch the private billfiler input too.
+      - uses: ./.github/actions/private-flake-key
+        with:
+          key: ${{ secrets.BILLFILER_DEPLOY_KEY }}
+      - uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
+      - uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
+        with:
+          token: ${{ steps.app.outputs.token }}
+          pr-title: 'chore(deps): update flake.lock'
+          commit-msg: 'chore(deps): update flake.lock'
+          pr-labels: dependencies
+          pr-reviewers: hodgesd
