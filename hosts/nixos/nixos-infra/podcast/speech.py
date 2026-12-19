@@ -316,6 +316,12 @@ def _inline(el: ET.Element) -> str:
             and re.fullmatch(r"\s*\[?\d+\]?\s*", _inline(child))
         ):
             pass  # footnote marker
+        elif (
+            child.tag == "ref"
+            and "#" in (child.get("target") or "")  # made absolute when a URL is given
+            and not re.search(r"\w", _inline(child))
+        ):
+            pass  # heading permalink ("What Nix is #"): Kokoro says "number"
         else:
             parts.append(_inline(child))
         parts.append(child.tail or "")
