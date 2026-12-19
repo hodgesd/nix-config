@@ -174,6 +174,22 @@ def test_short_page_keeps_what_it_found_for_the_snapshot() -> None:
     assert caught.value.article.title == "Briefing"
 
 
+def test_heading_permalink_glyph_is_not_read() -> None:
+    # Hugo's "#" permalink after every heading (nijho.lt, 2026-12-19).
+    para = "<p>" + " ".join(["The crew briefed the approach before descent."] * 5) + "</p>"
+    html = (
+        "<html><head><title>Briefing</title></head><body><article><h1>Briefing</h1>"
+        + para * 3
+        + '<h2 id="next">What comes next <a class="anchor" href="#next">#</a></h2>'
+        + para * 3
+        + '<p>See <a href="#next">what comes next</a> for more.</p>'
+        + "</article></body></html>"
+    )
+    blocks = speech.extract_html(html, "https://example.com/post/").blocks
+    assert [b.text for b in blocks if b.kind == "heading"] == ["What comes next"]
+    assert any("See what comes next for more." in b.text for b in blocks)
+
+
 def test_long_paragraph_splits_at_sentences() -> None:
     sentence = "This sentence is exactly fifty characters long ok. "
     pieces = speech._split((sentence * 60).strip(), limit=500)

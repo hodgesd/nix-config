@@ -73,7 +73,8 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   the ntfy app to get it. A failed post is logged; the reason is still in
   the `jobs` table.
 - **Cleanup for speech** (`speech.py`, deterministic, no LLM): link text
-  kept and URLs dropped; footnote markers, reference sections, images and
+  kept and URLs dropped; footnote markers, heading permalinks (Hugo's `#`,
+  which Kokoro read as "number"), reference sections, images and
   captions, share/subscribe/next-article furniture, newsletter plugs
   ("… delivered to your inbox daily."), nav crumbs and
   link-only lists dropped; every code block becomes "Code sample omitted.";
