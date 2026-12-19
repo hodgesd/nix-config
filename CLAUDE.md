@@ -243,6 +243,16 @@ byte-for-byte as generated on the VM — don't format it.
   deliberately not -- that cache is public and every Mac closure contains the
   private billfiler source. Do not "restore" the darwin push. Add new hosts to
   the matrices.
+- **One-off tools come from `nix shell`.** Need `jq`, `ffmpeg` or a
+  converter for one task? Use `nix shell nixpkgs#jq -c jq …`. Never
+  `brew install`, `pip install`, `nix profile install` or `nix-env -i` on a
+  host to get a tool. If it's needed again, add it to the config.
+- **A fix only counts once it's in the repo.** Nix doesn't stop anyone from
+  hand-editing a host: `/etc`, a compose file under `/srv/*`, `defaults
+  write`, a container's config. A hand edit drifts from the config or is
+  overwritten silently (the compose module reinstalls the repo's copy on
+  change; Homebrew uninstalls anything undeclared). If a hand fix stops a
+  fire, say so and land the same change in the repo in the same task.
 
 ## Flake Inputs
 
