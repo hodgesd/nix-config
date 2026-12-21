@@ -5,7 +5,7 @@
 # (renovate.json; docs/NIXOS-INFRA.md). By hand: change tag AND digest.
 services:
   ts-budget:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-budget
     hostname: budget
     restart: unless-stopped
@@ -22,7 +22,7 @@ services:
       - SYS_MODULE
 
   actual-budget:
-    image: actualbudget/actual-server:26.11.0@sha256:06cf186569cf58d93e12659ff1a517b65b5b0ebee7050a3991d4bd8a1d398da6
+    image: actualbudget/actual-server:26.12.0@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316
     container_name: actual-budget
     restart: unless-stopped
     network_mode: service:ts-budget
@@ -32,7 +32,7 @@ services:
       - ./actual-budget:/data
 
   ts-homepage:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-homepage
     hostname: homepage
     restart: unless-stopped
@@ -49,7 +49,7 @@ services:
       - SYS_MODULE
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:v2.8.0@sha256:019d8f063a7299e7c1c51ee4a70b692291809af3244894fbec2c2ac7d1f71b18
+    image: ghcr.io/gethomepage/homepage:v2.10.0@sha256:4bc3722255a9265326a963ec0897fd4281a3431f7506e0b4f72dd51187f2242f
     container_name: homepage
     restart: unless-stopped
     network_mode: service:ts-homepage
@@ -68,7 +68,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
   ts-ntfy:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-ntfy
     hostname: ntfy
     restart: unless-stopped
@@ -85,7 +85,7 @@ services:
       - SYS_MODULE
 
   ntfy:
-    image: binwiederhier/ntfy:v2.38.3@sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51
+    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
     container_name: ntfy
     restart: unless-stopped
     network_mode: service:ts-ntfy
@@ -113,7 +113,7 @@ services:
       - ./ntfy/config:/etc/ntfy
 
   ts-adguard:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-adguard
     hostname: adguard
     restart: unless-stopped
@@ -141,7 +141,7 @@ services:
       - ./adguard/conf:/opt/adguardhome/conf
 
   ts-librespeed:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-librespeed
     hostname: librespeed
     restart: unless-stopped
@@ -158,7 +158,7 @@ services:
       - SYS_MODULE
 
   librespeed:
-    image: linuxserver/librespeed:v6.3.1-ls304@sha256:d0bd6c437360b1954620b5ce669a8a57846311407a6cc86b45cf2ab0acf9f7a8
+    image: linuxserver/librespeed:v6.3.3-ls309@sha256:1091b6a15fe7972bbd83ceee2dcc989e5111243226cb3c8cc606a796ca058080
     container_name: librespeed
     restart: unless-stopped
     network_mode: service:ts-librespeed
@@ -172,7 +172,7 @@ services:
       - ./librespeed/config:/config
 
   ts-metube:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-metube
     hostname: metube
     restart: unless-stopped
@@ -189,7 +189,7 @@ services:
       - SYS_MODULE
 
   metube:
-    image: ghcr.io/alexta69/metube:2026.11.24@sha256:c423654da5b9d29b02a8092713607b906d63d17fd7e0a2f52228218a0d3e2a7b
+    image: ghcr.io/alexta69/metube:2026.12.17@sha256:a1e9f7e68fe269eaacd4d6cead981dc2c740f8fe338e1064041a61bd80f65bf8
     container_name: metube
     restart: unless-stopped
     network_mode: service:ts-metube
@@ -211,7 +211,7 @@ services:
   # (hosts/nixos/nixos-infra/sidecars.nix) and bind-mounted from /etc, so
   # nothing about this service is hand-made on the VM.
   ts-changes:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-changes
     hostname: changes
     restart: unless-stopped
@@ -228,7 +228,7 @@ services:
       - SYS_MODULE
 
   changedetection:
-    image: ghcr.io/dgtlmoon/changedetection.io:0.70.4@sha256:b6aae2572a0bf1a671b1b202365ddcfe16a31fa8a60be89df606705731b55f8b
+    image: ghcr.io/dgtlmoon/changedetection.io:0.71.4@sha256:444db9ddda32fbec09b1026d3f9664367209fa1376b7e4f6cb11660fff45eb05
     container_name: changedetection
     restart: unless-stopped
     network_mode: service:ts-changes
@@ -278,7 +278,7 @@ services:
   # sidecar's network namespace and serve.json is nix-generated
   # (sidecars.nix) and bind-mounted from /etc.
   ts-pdf:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-pdf
     hostname: pdf
     restart: unless-stopped
@@ -330,7 +330,7 @@ services:
   # ts-tell and ts-status. Tailnet only, no Funnel. Kept off the Funnel
   # node ts-podcast (stacks/podcast) on purpose; podcast.nix says why.
   ts-podcast-intake:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-podcast-intake
     hostname: podcast-intake
     restart: unless-stopped
@@ -353,7 +353,7 @@ services:
   # nix-rendered serve.json and a host.docker.internal upstream. Tailnet
   # only, no Funnel: the serve.json (sidecars.nix) has no AllowFunnel.
   ts-tell:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-tell
     hostname: tell
     restart: unless-stopped
@@ -378,7 +378,7 @@ services:
   # bind-mounted from /etc, and the proxy target is host.docker.internal
   # (the VM) instead of 127.0.0.1.
   ts-status:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: ts-status
     hostname: status
     restart: unless-stopped
