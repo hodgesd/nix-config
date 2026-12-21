@@ -20,11 +20,11 @@
     "bj-drill": {
       "flake": false,
       "locked": {
-        "lastModified": 1793164363,
-        "narHash": "sha256-ug24b2pNzBjXqoekrb4h0iyyrMllw0hapz76R1/ScPI=",
+        "lastModified": 1797889483,
+        "narHash": "sha256-uzrx+QnYZiJtv91aHvLnqp5ups6RIjoOiiFJYEDnF48=",
         "owner": "hodgesd",
         "repo": "21",
-        "rev": "93995f4cb8be0645dc5f4851c790576f0e36c24a",
+        "rev": "2b39798fd711fdc7184ced6cfb8b316aac59d97c",
         "type": "github"
       },
       "original": {
