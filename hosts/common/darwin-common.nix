@@ -13,6 +13,8 @@
     ./darwin/billfiler
     ./darwin/laptop-defaults.nix
     ./darwin/tailscale.nix
+    # Pinned queue for the office Canon (kills the Offline duplicates)
+    ./darwin/printer.nix
     # herdr client for the VM agent workbench; workstations only (gated inside)
     ./darwin/agent-workbench-client.nix
     ./darwin/desktop
