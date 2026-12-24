@@ -15,6 +15,7 @@ speakable(), which is also where the Kokoro-specific fixes live.
 from __future__ import annotations
 
 import re
+import urllib.parse
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -51,6 +52,51 @@ _SPACE_HOLD = "\u2042"  # ⁂; trafilatura deletes unprintable placeholders
 _INLINE_TAGS = r"(?:a|em|strong|b|i|span|abbr)"
 _SPACE_AFTER_RE = re.compile(rf"(</{_INLINE_TAGS}\s*>)\s+", re.I)
 _SPACE_BEFORE_RE = re.compile(rf"\s+(<{_INLINE_TAGS}\b)", re.I)
+
+
+def _cls(name: str) -> str:
+    """XPath test for one whole class token (not a substring of another)."""
+    return f"contains(concat(' ', normalize-space(@class), ' '), ' {name} ')"
+
+
+# Electrek furniture that trafilatura reads as article (solar story of
+# 2026-12-23): a reader's "Top comment" set mid-story, the EnergySage ad
+# that ends its solar stories, the FTC affiliate line and a Google News
+# plug. Each is matched by its whole structure and only on electrek.co, so
+# a page that merely shares a class name keeps its text. The ad has no
+# class of its own: its two paragraphs go only when the banner, rule,
+# badge and disclaimer around them are all there, in this order. One
+# union, since prune_xpath deletes after each expression and removing one
+# paragraph first would break the other's sibling test.
+_ELECTREK_HOSTS = {"electrek.co", "www.electrek.co"}
+_POST = f"//div[{_cls('post-content')}]"
+# The ad's six siblings, in page order; each test applies to an element.
+_AD = [
+    "[self::figure][.//a[contains(@href, '://www.energysage.com/')]]",  # banner
+    "[self::hr]",
+    "[self::p][.//a[contains(., 'EnergySage')]]",
+    "[self::p][.//a[contains(., 'Get started here')]]",
+    f"[{_cls('google-preferred-source-badge')}]",
+    f"[{_cls('ad-disclaimer-container')}]",
+]
+
+
+def _ad_paragraph(i: int) -> str:
+    """The ad's paragraph at _AD[i], only with every other sibling in place."""
+    tests = [
+        f"[{'preceding' if j < i else 'following'}-sibling::*[{abs(j - i)}]{test}]"
+        for j, test in enumerate(_AD)
+        if j != i
+    ]
+    return f"{_POST}/*{_AD[i]}" + "".join(tests)
+
+
+_ELECTREK_PRUNE = [
+    f"{_ad_paragraph(2)} | {_ad_paragraph(3)}",
+    f"{_POST}/div[{_cls('top-comment')}][h2[{_cls('top-comment__heading')}]]",
+    f"{_POST}/div[{_cls('ad-disclaimer-container')}][p[{_cls('disclaimer-affiliate')}]]",
+    f"//div[@id='after_disclaimer_placement']/div[{_cls('visitor-promo')}]",
+]
 
 # Sections dropped from their heading to the next heading.
 _SKIP_SECTIONS = {
@@ -148,6 +194,7 @@ def _extract(html: str, url: str, recall: bool) -> Article:
     html = _INLINE_CODE_RE.sub("", html)
     html = _SPACE_AFTER_RE.sub(rf"\1{_SPACE_HOLD}", html)
     html = _SPACE_BEFORE_RE.sub(rf"{_SPACE_HOLD}\1", html)
+    electrek = urllib.parse.urlsplit(url).hostname in _ELECTREK_HOSTS
     xml = trafilatura.extract(
         html,
         url=url or None,
@@ -159,6 +206,7 @@ def _extract(html: str, url: str, recall: bool) -> Article:
         include_tables=False,
         include_comments=False,
         favor_recall=recall,
+        prune_xpath=_ELECTREK_PRUNE if electrek else None,
     )
     if not xml:
         raise TooShort("no article text found on the page")
