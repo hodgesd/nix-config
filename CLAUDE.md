@@ -120,8 +120,9 @@ before `nix eval`/`build` can see them — flakes only see tracked files.
 systemd oneshot) installs the repo's compose file into the stack dir and
 runs `docker compose up -d --remove-orphans` on change. The repo copy is
 authoritative and images are pinned as `repo:tag@sha256:…` (Renovate
-opens one grouped update PR weekly — see NIXOS-INFRA.md; it also opens a
-separate weekly PR for `flake.lock`). Changing an image string recreates
+opens one grouped update PR weekly — see NIXOS-INFRA.md; a separate
+`update-flake-lock.yaml` job opens the weekly `flake.lock` PR, because
+Renovate can't read the private billfiler input). Changing an image string recreates
 that container (config-hash change) even if it resolves to the same image.
 
 The stacks are `stacks/homelab/docker-compose.yml` → `/srv/homelab` and

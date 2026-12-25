@@ -1,17 +1,16 @@
 # Self-hosted Renovate: opens the weekly "homelab images" PR for the compose
-# stack, the "flake inputs" PR for flake.lock and the "github actions" PR for
-# the SHA-pinned actions in these workflows (rules in renovate.json at the
-# repo root). Running it here instead of
-# installing the hosted Renovate GitHub app keeps the whole thing in git —
-# disable by deleting this file. It only reads registries and opens PRs;
-# nothing touches the VM until `just deploy`.
+# stacks and the "github actions" PR for the SHA-pinned actions in these
+# workflows (rules in renovate.json at the repo root). flake.lock is
+# update-flake-lock.yaml's job. Running it here instead of installing the
+# hosted Renovate GitHub app keeps the whole thing in git — disable by
+# deleting this file. It only reads registries and opens PRs; nothing
+# touches the VM until `just deploy`.
 #
-# Needs one secret: RENOVATE_TOKEN, a fine-grained PAT scoped to THIS repo
-# with Contents RW, Pull requests RW, Issues RW (Dependency Dashboard),
-# Workflows RW (GitHub refuses pushes that edit .github/workflows without
-# it, so the action-pin updates need it). A PAT
-# rather than GITHUB_TOKEN so Eval/Build actually run on the PRs it opens
-# (PRs from GITHUB_TOKEN never trigger other workflows).
+# Runs as the repo's own GitHub App (the "deps bot", setup in README.md
+# here), not a PAT: PRs opened under your own login never notify you, which
+# is how #76/#77 sat unread for two months in 2026. As a bot, its PRs
+# request your review. An app token (unlike GITHUB_TOKEN) also lets
+# Eval/Build run on the PRs it opens.
 name: Renovate 🔁
 
 on:
@@ -36,10 +35,17 @@ jobs:
     name: Renovate
     runs-on: ubuntu-24.04
     steps:
+      # Short-lived (1 h) installation token, scoped to this repo only; the
+      # app's permissions are the ceiling (README.md, "deps bot").
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.DEPS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.DEPS_BOT_PRIVATE_KEY }}
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: renovatebot/github-action@9fea9f0fbf80401026d11d03911d62b1f70fef1f # v46.3.3
         with:
-          token: ${{ secrets.RENOVATE_TOKEN }}
+          token: ${{ steps.app.outputs.token }}
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # renovate.json is already in the repo; never open an onboarding PR.
