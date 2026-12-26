@@ -16,6 +16,7 @@
     ./modules/core/environment.nix
     ./modules/core/shell.nix
     ./modules/core/git.nix
+    ./modules/cli/claude-code.nix
     ./modules/cli/tmux.nix
     ./modules/cli/fzf.nix
     ./modules/cli/eza.nix

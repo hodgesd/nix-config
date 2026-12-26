@@ -118,6 +118,10 @@
   # Catch up after boot if the VM was off at the scheduled time, like nix-gc.
   systemd.timers.nix-gc-agent.timerConfig.Persistent = true;
 
+  # No Home Manager here, so Claude Code history is kept from here. Runs as
+  # each user when they log in and on every switch.
+  system.userActivationScripts.claudeHistory = "${import ../../../lib/claude-history.nix {inherit pkgs;}}";
+
   environment.systemPackages = with pkgs; [
     nodejs_22
     claude-code

@@ -89,6 +89,13 @@ in {
     packages = (with pkgs; [nodejs_22 git gh jq just]) ++ (with unstable; [claude-code codex]);
   };
 
+  # t3agent has no Home Manager, so its Claude Code history is kept from here.
+  # postActivation: on a new Mac the user does not exist any earlier.
+  # WHY sudo -u: root must not write inside a home that agents control.
+  system.activationScripts.postActivation.text = ''
+    /usr/bin/sudo -u ${user} -H ${import ../../../lib/claude-history.nix {inherit pkgs;}} || true
+  '';
+
   launchd.daemons.t3-server.serviceConfig = {
     UserName = user;
     GroupName = user;
