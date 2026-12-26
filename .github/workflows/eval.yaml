@@ -23,6 +23,8 @@ jobs:
             attr: darwinConfigurations.mbp.system
           - host: mini
             attr: darwinConfigurations.mini.system
+          - host: m5
+            attr: darwinConfigurations.m5.system
           - host: air
             attr: darwinConfigurations.air.system
           - host: nixos-infra

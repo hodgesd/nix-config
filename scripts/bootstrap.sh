@@ -5,7 +5,7 @@
 #   ./scripts/bootstrap.sh [hostname]
 #
 # hostname defaults to `hostname -s` and must be one of the flake's
-# darwinConfigurations (currently: mbp, mini, air). On a brand-new Mac:
+# darwinConfigurations (currently: mbp, mini, m5, air). On a brand-new Mac:
 #
 #   1. Install git via the Xcode CLT prompt (or let this script do it),
 #   2. Give the Mac read access to github.com/hodgesd/billfiler -- flake.nix

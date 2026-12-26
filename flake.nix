@@ -51,6 +51,7 @@
       darwinConfigurations = {
         mbp = libx.mkDarwin {hostname = "mbp";};
         mini = libx.mkDarwin {hostname = "mini";};
+        m5 = libx.mkDarwin {hostname = "m5";};
         air = libx.mkDarwin {hostname = "air";};
       };
 

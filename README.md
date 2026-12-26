@@ -16,6 +16,7 @@ Cachix.
 |---|---|---|---|---|
 | `mbp` | MacBook Pro 14" M3 Pro, 18 GB / 1 TB | daily driver; NAS backup, Gulfstream pubs watcher | `just`, on the box | `hosts/darwin/mbp/` |
 | `mini` | Mac mini M2 Pro, user `derrickhodges` | always-on; Hermes bridges (vault-mcp, apple-mcp), T3 Code server for darwin builds (`t3agent`) | `just`, on the box only | `hosts/darwin/mini/` |
+| `m5` | Mac mini M5 Pro, 64 GB / 1 TB | office desktop; local models (Ollama on the tailnet) | `just`, on the box | `hosts/darwin/m5/` |
 | `air` | MacBook Air 13" M1, 16 GB / 500 GB | spare laptop | `just`, on the box | common only |
 | `nixos-infra` | Proxmox VM 100, 4 vCPU, 12 GB / 40 GB | homelab: Docker apps behind tailnet sidecars, Gatus, Hermes, easy-afd, 21.hdgs.me, agent workbench | `just deploy`, from a Mac | `hosts/nixos/nixos-infra/` |
 | `t3-code` | Proxmox VM 101, 4 vCPU, 12 GB / 64 GB | T3 Code remote server, kept apart from the homelab | `just deploy t3-code switch <ssh-dest>` | `hosts/nixos/t3-code/` |
@@ -87,6 +88,7 @@ aborts before any service restarts. Edit with `sops secrets/<host>.yaml`.
 | add a machine | [docs/ADDING_MACHINE.md](docs/ADDING_MACHINE.md) |
 | set up or migrate a Mac, run the audits | [docs/MAC-SETUP.md](docs/MAC-SETUP.md) |
 | change packages, macOS defaults, hotkeys, Homebrew | [docs/CUSTOMIZATION.md](docs/CUSTOMIZATION.md), [docs/HOMEBREW.md](docs/HOMEBREW.md) |
+| set up or use the local model server | [docs/M5.md](docs/M5.md) |
 | operate or recover the homelab | [docs/NIXOS-INFRA.md](docs/NIXOS-INFRA.md), [status board](https://status.jaguar-duckbill.ts.net) |
 | rebuild or check the Proxmox host | [docs/HP-MINI.md](docs/HP-MINI.md) |
 | work on Hermes | [docs/hermes/](docs/hermes/) |
