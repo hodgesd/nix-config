@@ -41,6 +41,15 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   fetches the article from the publisher (paywall handling as below).
   An Apple News+ story has no publisher URL, so it fails with that
   reason before any TTS.
+- **X posts** (`x_post_link` in server.py): a post on x.com or
+  twitter.com is read as the article it links to, never as the post.
+  x.com itself answers a fetcher with "JavaScript is not available" or,
+  on 2026-12-18, with its app data, which was read aloud for 8 minutes.
+  The worker asks X's oEmbed endpoint (`publish.x.com/oembed`, no
+  account) for the post's text, follows its t.co links in order (t.co
+  answers with a page naming the target) and takes the first that
+  doesn't lead back to X: a photo or a quoted post does. A post with no
+  such link fails before any TTS.
 - **Extraction**: trafilatura. A page that yields under 200 words is
   extracted again with `favor_recall`, which finds an article that broken
   markup buried in page furniture (bjtonline.com's unclosed menu `<div>`).
@@ -81,10 +90,24 @@ Overcast ◀── Funnel ── https://podcast.jaguar-duckbill.ts.net/p/<token
   inline code read as words; headings become a short spoken line with
   pauses around it; press releases stop at `-end-`; an intro line
   ("Title. By Author, from Site.") opens each episode.
+- **Electrek** (`_ELECTREK_PRUNE` in speech.py, electrek.co only): the
+  reader's "Top comment" set mid-story, the EnergySage ad at the end of
+  its solar stories, the FTC affiliate line and the Google News plug are
+  pruned before extraction, each matched by its whole markup. The ad has
+  no class of its own, so its two paragraphs go only when the banner,
+  rule, badge and disclaimer around them are all in place; a change to
+  any of them keeps the ad rather than risk cutting the story (a missed
+  ad is a minute of noise, a cut correction is lost news). Test page:
+  `tests/fixtures/electrek-shape.html`.
 - **Kokoro fixes**: only what Kokoro-FastAPI's own normalizer still got
   wrong in the three test articles, checked by running that normalizer on
   them: `v0.17.0`, `Mach .75`, `FIPS 140-3` (read as a range), `--flags`,
   `i.e.`/`e.g.`, dotted names like `pyproject.toml` and `.venv`, `VS Code`.
+- **Not prose** (`check_prose` in server.py): an episode that runs over
+  1 s of audio a word is not published and fails with an ntfy alert.
+  Articles read at 0.38–0.52 s a word; X's app data ran 2.0, Kokoro
+  spelling out identifiers and numbers. It catches page data or code on
+  any site, after the synthesis time is spent.
 - **Synthesis**: a paragraph per Kokoro request (long ones split at
   sentence ends, 1,200 characters max), 0.6 s of silence after a paragraph
   and 1 s after a heading, joined by ffmpeg into mono 64 kbps MP3 with ID3

@@ -46,6 +46,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from email.utils import format_datetime
+from html import unescape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -78,6 +79,10 @@ MAX_PAGE = 10_000_000  # bytes of HTML one fetch may read
 # tmp/ while it runs. A 2 MB paste could otherwise mean a day of audio.
 MAX_WORDS = 30_000
 SAMPLE_RATE = 24_000  # Kokoro's output; silence is written to match
+# Prose reads at 0.38-0.52 s a word (the four other episodes in the journal on
+# 2026-12-24). X's app data, read as an article on 2026-12-18, ran 2.0 s a
+# word: Kokoro spelled out identifiers and long numbers for 8 minutes.
+MAX_SECONDS_PER_WORD = 1.0
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
     "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
@@ -285,18 +290,26 @@ PAYWALL_STATUSES = {401, 402, 403}
 ARCHIVE_CAPTCHA = "complete the security check to access"
 
 
-def fetch(url: str, context: ssl.SSLContext | None = None, timeout: float = 30) -> str:
+HTML = ("text/html", "application/xhtml+xml")
+
+
+def fetch(
+    url: str,
+    context: ssl.SSLContext | None = None,
+    timeout: float = 30,
+    types: tuple[str, ...] = HTML,
+) -> str:
     check_public(url)
     opener = urllib.request.build_opener(
         CheckedRedirect, urllib.request.HTTPSHandler(context=context)
     )
     request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
+        url, headers={"User-Agent": USER_AGENT, "Accept": ",".join(types)}
     )
     try:
         with opener.open(request, timeout=timeout) as resp:
             ctype = resp.headers.get_content_type()
-            if ctype not in ("text/html", "application/xhtml+xml"):
+            if ctype not in types:
                 raise speech.ExtractionError(f"not a web page ({ctype})")
             data = resp.read(MAX_PAGE + 1)
             charset = resp.headers.get_content_charset() or "utf-8"
@@ -314,8 +327,42 @@ def fetch(url: str, context: ssl.SSLContext | None = None, timeout: float = 30) 
 _APPLE_NEWS_RE = re.compile(r'redirectToUrlAfterTimeout\(\s*"(https?://[^"]+)"')
 
 
+# An X post is a pointer; the article it links to is what was meant (the
+# Unofficial Daring Fireball feed posts a title and the article's link).
+# x.com sends a fetcher a "JavaScript is not available" page or, as on
+# 2026-12-18, its app data, which passed as a 243-word article. X's own
+# oEmbed endpoint (no account, no key) gives the post's text with its
+# t.co links, and t.co answers a browser with a page naming the target.
+X_HOSTS = {f"{sub}{name}.com" for sub in ("", "www.", "mobile.") for name in ("x", "twitter")}
+OEMBED = "https://publish.x.com/oembed"
+_X_POST_RE = re.compile(r"^/(\w{1,15})/status/(\d+)")
+_TCO_RE = re.compile(r'href="(https://t\.co/\w+)"')
+_TCO_TARGET_RE = re.compile(r'http-equiv="refresh" content="0;\s*URL=([^"]+)"', re.I)
+
+
+def x_post_link(url: str) -> str | None:
+    """For an X post, the first page it links to that isn't X (a photo or a
+    quoted post is); None for any other URL."""
+    parts = urllib.parse.urlsplit(url)
+    match = _X_POST_RE.match(parts.path)
+    if parts.hostname not in X_HOSTS or not match:
+        return None
+    post = f"https://twitter.com/{match[1]}/status/{match[2]}"
+    query = urllib.parse.urlencode({"url": post, "omit_script": "1"})
+    embed = json.loads(fetch(f"{OEMBED}?{query}", types=("application/json",)))
+    text = str(embed.get("html", "")).split("</p>")[0]  # the post; its date link follows
+    for link in _TCO_RE.findall(text):
+        if target := _TCO_TARGET_RE.search(fetch(link)):
+            target_url = unescape(target[1])
+            if urllib.parse.urlsplit(target_url).hostname not in X_HOSTS:
+                return target_url
+    raise speech.ExtractionError("X post links to no article")
+
+
 def publisher_url(url: str) -> str:
-    """`url`, or for an apple.news link the publisher URL it points to."""
+    """`url`, or the article an X post or an apple.news link points to."""
+    if (link := x_post_link(url)) is not None:
+        return link
     if urllib.parse.urlsplit(url).hostname != "apple.news":
         return url
     if match := _APPLE_NEWS_RE.search(fetch(url)):
@@ -403,6 +450,16 @@ def write_silence(path: Path, seconds: float) -> None:
         w.writeframes(b"\0\0" * int(SAMPLE_RATE * seconds))
 
 
+def check_prose(seconds: float, words: int) -> None:
+    """Refuse audio far longer than its words: that is code or page data
+    spelled out, not an article read aloud. Called before publishing."""
+    if seconds > MAX_SECONDS_PER_WORD * words:
+        raise speech.ExtractionError(
+            f"{seconds:.0f} s of audio for {words} words is not prose"
+            " (page data or code read aloud?); not published"
+        )
+
+
 def synthesize(job_id: str, article: speech.Article) -> tuple[int, float]:
     """Write public/<job_id>.mp3; return (bytes, seconds)."""
     pieces = speech.to_pieces(article)
@@ -455,6 +512,7 @@ def synthesize(job_id: str, article: speech.Article) -> tuple[int, float]:
             text=True,
         )
         duration = float(probe.stdout.strip())
+        check_prose(duration, article.words)
         size = mp3.stat().st_size
         os.replace(mp3, PUBLIC / f"{job_id}.mp3")  # same filesystem: atomic
     return size, duration
