@@ -2,6 +2,8 @@
 # Automount (no idle-timeout): path access triggers the mount, boot
 # never blocks on the NAS, and docker's bind of the path mounts the
 # real fs. uid/gid 1000 = the container user MeTube writes as.
+# If the NAS is unreachable at boot, late-network.nix retries the mount and
+# then restarts MeTube onto it.
 #
 # NAS IP 192.168.1.142 also appears in backup.nix (backups share).
 {config, ...}: {

@@ -19,6 +19,7 @@
     ./storage.nix
     ./homelab-stack.nix
     ./sidecars.nix
+    ./late-network.nix
     ./hermes.nix
     ./hermes-egress.nix
     ./hermes-sentinel.nix
