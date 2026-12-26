@@ -15,11 +15,7 @@
     HOMEBREW_NO_ENV_HINTS = "1";
   };
 
-  # Pinned Homebrew (5.0.12) only knows macOS <= 26 (Tahoe); on a newer beta it
-  # returns :dunno and `brew bundle` aborts. Mirror nix-darwin's bundle command
-  # but, only when running macOS > 26, prepend HOMEBREW_FAKE_MACOS=26.0 (injected
-  # into the command since the activation `sudo` strips the environment). No-op
-  # on Tahoe and earlier. Drop once the pinned Homebrew knows the newer macOS.
+  # nix-darwin's own bundle command, plus the `brew trust` step below.
   system.activationScripts.homebrew.text = lib.mkForce ''
     # nix-homebrew prepends this to `homebrew.text` with lib.mkBefore, and
     # our mkForce discards it — so it has to be re-added by hand or brew
@@ -38,11 +34,6 @@
     # nix-darwin 26.05 replaced homebrew.brewPrefix (the bin dir) with
     # homebrew.prefix (`brew --prefix`), hence the explicit /bin.
     if [ -f "${config.homebrew.prefix}/bin/brew" ]; then
-      fakeMacOS=""
-      if [ "$(/usr/bin/sw_vers -productVersion | cut -d. -f1)" -gt 26 ]; then
-        fakeMacOS="HOMEBREW_FAKE_MACOS=26.0"
-      fi
-
       # brew 6 refuses to load formulae from third-party taps until the tap
       # is explicitly trusted (installing one can execute arbitrary code).
       # Trust exactly the taps this repo declares, and nothing else: the
@@ -57,14 +48,13 @@
       '')
       config.homebrew.taps}
 
-      # Same invocation as upstream nix-darwin 26.05 (--preserve-env=PATH
-      # plus `env`), with $fakeMacOS slotted in as an env assignment.
+      # Same invocation as upstream nix-darwin 26.05.
       PATH="${config.homebrew.prefix}/bin:${lib.makeBinPath [pkgs.mas]}:$PATH" \
       sudo \
         --preserve-env=PATH \
         --user=${lib.escapeShellArg config.homebrew.user} \
         --set-home \
-        env $fakeMacOS ${config.homebrew.onActivation.brewBundleCmd}
+        env ${config.homebrew.onActivation.brewBundleCmd}
     else
       echo -e "\e[1;31merror: Homebrew is not installed, skipping...\e[0m" >&2
     fi
@@ -220,26 +210,20 @@
     # uncommitted in the mini's checkout since 2026-01; gating it on the
     # machine registry is the same fix the repo already uses for
     # laptop-only settings (see darwin/laptop-defaults.nix).
-    masApps = lib.mkIf (machine.primaryUse != "server") {
+    masApps = lib.mkIf (machine.primaryUse != "server") ({
       "1Blocker" = 1365531024;
       "Actions" = 1586435171;
-      "Affinity Photo" = 824183456;
-      "Affinity Publisher" = 881418622;
       "Airport Madness 3D Volume 2" = 1321684059;
-      "BloonsTD6+" = 1584423325;
       "Calca" = 635758264;
       "Drafts" = 1435957248;
-      "Dynamo" = 1445910651;
       "Fantastical" = 975937182;
       "Goodnotes" = 1444383602;
       "iMovie" = 408981434;
-      "iThoughtsX" = 720669838;
       # Keynote/Numbers/Pages use Apple's newer unified store IDs (the
       # current 15.x versions); the old 409183694/409203825/409201541
       # receipts are stale 14.5 copies that cleanup is expected to remove.
       "Keynote" = 361285480;
       "MindNode" = 6446116532;
-      "Mini Metro+" = 1550663539;
       "Mona" = 1659154653;
       "Numbers" = 361304891;
       "Obsidian Web Clipper" = 6720708363;
@@ -249,9 +233,22 @@
       "PDF Expert" = 1055273043;
       "RegEx Lab" = 1252988123;
       "TestFlight" = 899247664;
-      "The Lost City" = 1538650027;
       "Unforgetful" = 6785630295;
       "Xcode" = 497799835;
-    };
+    }
+    # `mas` cannot install these on a new Mac: four left the App Store, three
+    # are Apple Arcade games. One failure aborts the whole activation, so m5
+    # leaves them out. They stay listed for the other Macs because cleanup
+    # would uninstall any copy there, and `mas` could not put it back.
+    # To have one on m5, install it by hand, THEN list it for m5.
+    // lib.optionalAttrs (config.networking.hostName != "m5") {
+      "Affinity Photo" = 824183456;
+      "Affinity Publisher" = 881418622;
+      "BloonsTD6+" = 1584423325;
+      "Dynamo" = 1445910651;
+      "iThoughtsX" = 720669838;
+      "Mini Metro+" = 1550663539;
+      "The Lost City" = 1538650027;
+    });
   };
 }
