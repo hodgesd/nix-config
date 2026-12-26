@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """hn-summaries: one Hacker News discussion summary per story, shared by every Mac.
 
-Serves two read-only endpoints on the tailnet (hn-summaries.nix binds the port;
+Serves read-only endpoints on the tailnet (hn-summaries.nix binds the port;
 the firewall in hosts/common/nixos-common.nix keeps it off the LAN):
 
   GET /healthz                   {"ok": true, "cached": N, "llm_calls_today": N, "daily_cap": N, ...}
   GET /hn?ids=1,2,3&llm=1        {"<id>": {"summary", "source", "model", "fetched_at"}, ...}
                                  missing ids are omitted; llm=0 never spends money
+  GET /lobsters?ids=...          Lobste.rs article summaries; see lobsters.py
 
 Pipeline per id: SQLite -> miss marker -> HN Companion (free) -> Algolia thread
 text -> OpenRouter chat completion. The thread flattening, the prompt and the
@@ -33,6 +34,8 @@ from typing import Optional
 import aiohttp
 from aiohttp import ClientTimeout, web
 from bs4 import BeautifulSoup
+
+import lobsters
 
 log = logging.getLogger("hn-summaries")
 
@@ -494,6 +497,7 @@ async def make_app() -> web.Application:
     app["service"] = Service(Store(DB_PATH), session)
     app.router.add_get("/healthz", handle_healthz)
     app.router.add_get("/hn", handle_hn)
+    lobsters.add_routes(app)
 
     async def close(app):
         await session.close()

@@ -49,6 +49,8 @@ Tailnet-only, plain HTTP, read-only: nothing here mutates configuration.
 | `GET /healthz` | `{"ok": true, "cached": N, "llm_calls_today": N, "daily_cap": 60, "llm_enabled": true, "model": "…"}` |
 | `GET /hn?ids=1,2,3&llm=1` | `{"<id>": {"summary", "source", "model", "fetched_at"}}`, missing ids omitted. `source` is `cache` (SQLite hit), `companion` or `llm`. At most 50 ids, digits only; else 400. |
 | `GET /hn?ids=…&llm=0` | Same, but never spends: SQLite and HN Companion only. The topic sections use this. |
+| `GET /lobsters?ids=12fja2,h30ad1` | `{"<id>": {"summary", "model", "fetched_at"}}` for Lobste.rs short ids, missing ids omitted. SQLite only, so it never waits for a model. |
+| `POST /lobsters/refresh` | Loopback only: runs the Lobste.rs batch below. |
 
 Base URL from a Mac: `http://nixos-infra-1:8090` (the VM's MagicDNS name is
 `nixos-infra-1`; bare `nixos-infra` does not resolve).
@@ -87,6 +89,36 @@ persistent): fetch the Algolia front page (15 ids), call the service on
 loopback with `llm=1`, print `{id: source}`. It goes through the service so
 the same locks and cap apply. `journalctl -u hn-summaries-warm` shows what
 each run found.
+
+## Lobste.rs article summaries (added 2026-12-26)
+
+`hn-summaries-lobsters.timer` runs four times a day (05:20, 11:20, 16:20,
+21:20). For each of the top 15 front-page stories without a summary, the
+service fetches the article, extracts its text with trafilatura, and has Qwen4
+on m5 write two paragraphs (`hn-summaries/lobsters.py`). The result goes into
+the same SQLite file, so every Mac on the tailnet gets the same summary. It
+summarizes the article, not the comments, and costs nothing.
+
+m5 is a desktop, so this must cope with it:
+
+- **m5 off:** the run is skipped. Summaries already written are still served.
+- **Another model loaded:** skipped, because loading ours would evict it.
+- **Qwen4 already loaded:** used, and left loaded.
+- **Nothing loaded:** loaded for the batch, then unloaded (33 GB).
+
+A story with no summary (skipped run, PDF, video, paywall, under 200 words)
+keeps the article's own description as its tooltip and is retried on the next
+run while it is on the front page.
+
+Model choice, 2026-12-26: five articles, two paragraphs each, judged blind by
+Claude Opus. Qwen4 35B averaged 8.1/10 in 35.5 s; Qwen3.8 27B averaged 6.3/10
+in 62.7 s and often ran too long for a tooltip. Expect small mistakes (Qwen4
+guessed an author's name from a URL); open the article before relying on one.
+
+```bash
+ssh root@100.98.163.36 systemctl start hn-summaries-lobsters      # run a batch now
+ssh root@100.98.163.36 journalctl -u hn-summaries -g 'id=|m5' -n 30
+```
 
 ## Verify
 
