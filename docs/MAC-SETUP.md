@@ -64,8 +64,24 @@ without it the switch aborts at "user defaults".
 **Hotkeys (skhd and Karabiner-Elements).**
 
 1. Launch Karabiner-Elements: `open -a Karabiner-Elements`.
-2. System Settings → Privacy & Security → Accessibility: enable `skhd` and
-   Karabiner-Elements.
+2. Follow Karabiner's Setup page until all four items are checked. It needs
+   control of the Mac, under System Settings → Privacy & Security. The pane's
+   name depends on the macOS version:
+
+   | macOS | Pane |
+   |---|---|
+   | 27.3 and later | System & App Protection Override |
+   | 27.0 to 27.2 | Device Control and Data Access |
+   | 26 and earlier | Accessibility |
+
+   Turn on Karabiner-Core-Service there. On 27.3 macOS warns that the app can
+   read all your data and makes you click OK on each item before Allow works.
+   That is full access, granted so Caps Lock can act as shift + ctrl + alt. To
+   skip it, hold those three keys instead. Leave the app list behind the ⓘ
+   empty. If the shortcuts still do nothing, allow `skhd` in the same pane.
+
+   Driver Extension is separate: General → Login Items & Extensions →
+   Extensions → ⓘ beside `.Karabiner-VirtualHIDDevice-Manager`.
 3. Enable Launch at login in Karabiner-Elements preferences.
 4. skhd starts at activation. If it did not, run
    `/opt/homebrew/bin/skhd --start-service`.
