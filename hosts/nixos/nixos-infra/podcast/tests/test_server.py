@@ -77,8 +77,11 @@ def serve(
     """Stub fetch with `pages` (url → HTML, or an exception to raise); returns the URLs asked."""
     asked: list[str] = []
 
-    def fetch(url: str, context: object = None, timeout: float = 30) -> str:
+    def fetch(
+        url: str, context: object = None, timeout: float = 30, types: object = server.HTML
+    ) -> str:
         asked.append(url)
+        assert (types == ("application/json",)) == url.startswith(server.OEMBED)
         if url == SNAPSHOT:
             assert context is server.TLS12  # archive.today hangs on TLS 1.3
             assert timeout == server.ARCHIVE_TIMEOUT
@@ -227,3 +230,63 @@ def test_apple_news_plus_story_fails_without_asking_the_archive(
     with pytest.raises(server.speech.ExtractionError, match="Apple News\\+"):
         server.read_url(APPLE_NEWS)
     assert asked == [APPLE_NEWS]
+
+
+X_POST = "https://x.com/unofficialdf/status/2133663026272166014?a=4U7bILkHNMRvBotf9Bg&s=12"
+OEMBED_URL = (
+    "https://publish.x.com/oembed?url=https%3A%2F%2Ftwitter.com%2Funofficialdf"
+    "%2Fstatus%2F2133663026272166014&omit_script=1"
+)
+
+
+def oembed(*links: str) -> str:
+    """X's oEmbed reply for a post with `links` (t.co), shaped as on 2026-12-24."""
+    anchors = "".join(f'<a href="{link}">{link}</a> ' for link in links)
+    return json.dumps(
+        {
+            "author_name": "The Unofficial Daring Fireball Feed",
+            "html": f'<blockquote class="twitter-tweet"><p lang="lt" dir="ltr">★ Skydemo{anchors}'
+            "</p>&mdash; The Unofficial Daring Fireball Feed (@UnofficialDF) "
+            '<a href="https://x.com/UnofficialDF/status/2133663026272166014">'
+            "December 17, 2026</a></blockquote>",
+        }
+    )
+
+
+def tco(target: str) -> str:
+    """What t.co answered a browser on 2026-12-24."""
+    return (
+        f'<head><noscript><META http-equiv="refresh" content="0;URL={target}"></noscript>'
+        f"<title>{target}</title></head>"
+    )
+
+
+def test_x_post_is_read_as_the_article_it_links_to(
+    monkeypatch: pytest.MonkeyPatch, server: ModuleType
+) -> None:
+    photo, story = "https://t.co/photo1", "https://t.co/0bel0psYcf"
+    pages = {
+        OEMBED_URL: oembed(photo, story),
+        photo: tco("https://x.com/UnofficialDF/status/2133663026272166014/photo/1"),
+        story: tco(ARTICLE),
+        ARTICLE: page(700),
+    }
+    asked = serve(monkeypatch, server, pages)
+    assert server.read_url(X_POST).words == 700
+    assert asked == [OEMBED_URL, photo, story, ARTICLE]  # never x.com itself
+
+
+def test_x_post_without_an_article_link_fails_before_any_speech(
+    monkeypatch: pytest.MonkeyPatch, server: ModuleType
+) -> None:
+    asked = serve(monkeypatch, server, {OEMBED_URL: oembed()})
+    with pytest.raises(server.speech.ExtractionError, match="X post links to no article"):
+        server.read_url(X_POST)
+    assert asked == [OEMBED_URL]
+
+
+def test_audio_far_longer_than_its_words_is_not_published(server: ModuleType) -> None:
+    server.check_prose(885, 2315)  # "Nix + AI", 0.38 s a word
+    server.check_prose(559, 1074)  # "The Other Air Force One": 0.52 s a word
+    with pytest.raises(server.speech.ExtractionError, match="not prose"):
+        server.check_prose(489, 243)  # X's app data, 2026-12-18: 2.0 s a word

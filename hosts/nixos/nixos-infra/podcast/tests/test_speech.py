@@ -88,6 +88,64 @@ def test_news_article_stops_at_the_end_mark() -> None:
     assert "202-358-1600" not in text  # media contact block
 
 
+ELECTREK = "https://electrek.co/2026/12/23/test-array/"
+# Electrek's markup with our own words: the article is Electrek's copyright.
+ELECTREK_HTML = (FIXTURES / "electrek-shape.html").read_text(encoding="utf-8")
+ELECTREK_STORY = [
+    "A small solar array on a hangar roof",
+    "The array has forty panels",
+    "Each panel in this array balances power",
+    "So how much did that help over the winter?",
+    "The facilities team compared the roof",
+    "The arrays also shade the skylights",
+    "Dust from the runway",
+    "The airfield plans to add a third row",
+]
+AD = ["considered going solar", "EnergySage", "Get started here"]
+ELECTREK_FURNITURE = ["Top comment", "a reader's opinion", "FTC:", "Google News", *AD]
+
+
+def electrek_text(html: str = ELECTREK_HTML, url: str = ELECTREK, recall: bool = False) -> str:
+    return "\n".join(b.text for b in speech._extract(html, url, recall=recall).blocks)
+
+
+@pytest.mark.parametrize("recall", [False, True])
+def test_electrek_story_keeps_every_paragraph_and_none_of_the_furniture(recall: bool) -> None:
+    blocks = speech._extract(ELECTREK_HTML, ELECTREK, recall=recall).blocks
+    assert len(blocks) == len(ELECTREK_STORY)
+    for block, start in zip(blocks, ELECTREK_STORY, strict=True):
+        assert block.text.startswith(start)
+
+
+def test_electrek_rules_only_apply_on_electrek() -> None:
+    text = electrek_text(url="https://example.com/2026/12/23/test-array/")
+    for furniture in ELECTREK_FURNITURE:
+        assert furniture in text, furniture
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ('<hr class="wp-block-separator has-alpha-channel-opacity">', ""),  # no rule
+        ("energysage.com/landing", "example.com/landing"),  # banner for another site
+        (  # an update after the rule
+            '<hr class="wp-block-separator has-alpha-channel-opacity">',
+            '<hr class="wp-block-separator has-alpha-channel-opacity">'
+            "<p><em>Update: the airfield says the spring row is on hold.</em></p>",
+        ),
+    ],
+)
+def test_electrek_ad_stays_unless_all_its_surroundings_match(change: tuple[str, str]) -> None:
+    html = ELECTREK_HTML.replace(*change)
+    assert html != ELECTREK_HTML
+    text = electrek_text(html)
+    for ad in AD:
+        assert ad in text, ad
+    if "Update:" in html:
+        assert "Update: the airfield says the spring row is on hold." in text
+    assert "Top comment" not in text  # the other rules still apply
+
+
 def test_pasted_markdown() -> None:
     article = speech.from_text(
         "# Notes on flaps\n\n"
