@@ -25,6 +25,16 @@
     primaryUse = "server";
   };
 
+  # Office desktop and local model server (docs/M5.md). Not "server": that
+  # role drops the Mac App Store apps and the herdr client, and someone sits
+  # at this one.
+  m5 = {
+    type = "darwin";
+    chip = "m5-pro";
+    formFactor = "desktop";
+    primaryUse = "workstation";
+  };
+
   # NixOS machines
   nixos-infra = {
     type = "nixos";
