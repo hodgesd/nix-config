@@ -24,6 +24,7 @@ is documented in [HP-MINI.md](HP-MINI.md).
 | `homelab-backup` | `backup.nix` | Mirror /srv/homelab + secrets → NAS `backups` share | nightly 03:30 |
 | `mnt-data.automount` | `storage.nix` | `//192.168.1.142/Data` at /mnt/data (MeTube downloads) | on access |
 | `compose-homelab` | `homelab-stack.nix` | Deploys `stacks/homelab/docker-compose.yml` → `docker compose up -d` | on change |
+| `late-network-repair` | `late-network.nix` | Restarts apps cut off by a sidecar restart, retries the NAS mount, and moves MeTube back onto it | every minute |
 | `acme-afd.hdgs.me`, `acme-21.hdgs.me` timers | `proxy.nix`, `bj-drill.nix` | Cert renewal | automatic |
 | `hermes-agent` | `hermes.nix` | NousResearch Hermes agent (Claude via Anthropic API): Telegram bot + host `hermes` CLI, container mode on the host docker daemon | always |
 | `hermes-watchdog` | `hermes.nix` | Checks hermes unit + container, alerts via ntfy (`hermes-alerts` topic) | every 5 min |
@@ -367,6 +368,10 @@ New since the flake migration (2026-07-26):
 - **`mnt-data.automount` can't be "reloaded"** — switch-to-configuration
   exits 4 when it tries; `systemctl restart mnt-data.automount` is the
   fix and the mount itself is unaffected.
+- **An app can be `Up` and unreachable (502) after its sidecar restarts.**
+  A restarted `ts-<name>` gets a new network namespace and the app stays in
+  the old one. `docker restart <app>` fixes it; `late-network-repair` does
+  that within about 3 minutes (`journalctl -u late-network-repair`).
 - **A release upgrade makes `just deploy` look like it failed, twice.**
   Seen on 25.11 → 26.05 (2026-09-15): the switch restarts sshd, so the ssh
   session dies mid-activation and the recipe prints "activation unit
