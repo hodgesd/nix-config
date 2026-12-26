@@ -1,14 +1,15 @@
 # Host-specific configuration for m5 (Mac mini M5 Pro, 18-core CPU / 20-core
 # GPU, 64 GB / 1 TB): the office desktop, and the tailnet's local model server.
 #
-# The desktop half is the shared workstation config; nothing here adds to it.
-# This file is the "always on" half. Plan and setup steps: docs/M5.md.
+# The desktop half is the shared workstation config, plus the desk mic
+# (fluidvoice.nix).
+# The rest is the "always on" half. Plan and setup steps: docs/M5.md.
 #
 # Rule for this box: it is a desktop someone uses, so it gets rebooted and
 # loaded up. Nothing the household depends on may REQUIRE it. Hermes' bridges,
 # Whisper and the bill mover stay on the mini.
 {username, ...}: {
-  imports = [./ollama.nix];
+  imports = [./ollama.nix ./fluidvoice.nix];
 
   # FileVault is ON, unlike the retired studio: this Mac has an iCloud session
   # and personal files. So there is no autoLoginUser either (macOS ignores it
