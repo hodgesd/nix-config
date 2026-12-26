@@ -26,7 +26,8 @@
 # Lobste.rs: the same service also serves article summaries (hn-summaries/
 # lobsters.py), written by the local model on m5 on the timer below, so they
 # cost nothing. Disable just that: remove the hn-summaries-lobsters service
-# and timer; the plugin falls back to each article's own description.
+# and timer. Summaries already stored are still served; new stories fall back
+# to each article's own description.
 {
   config,
   lib,

@@ -88,9 +88,15 @@ def fetch(url: str) -> bytes:
     check_public(url)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.build_opener(CheckedRedirect).open(request, timeout=20) as response:
-        data = response.read(MAX_PAGE_BYTES + 1)
-    if len(data) > MAX_PAGE_BYTES:
-        raise ValueError("page is larger than 10 MB")
+        # The timeout above is per read. Without a total, a page that trickles
+        # would hold the refresh lock and block every later run.
+        data, deadline = b"", time.monotonic() + 60
+        while chunk := response.read1(65536):
+            data += chunk
+            if len(data) > MAX_PAGE_BYTES:
+                raise ValueError("page is larger than 10 MB")
+            if time.monotonic() > deadline:
+                raise ValueError("page took over 60 s")
     return data
 
 
@@ -152,52 +158,50 @@ def refresh() -> dict:
         if not new:
             return {"new": 0}
 
-        # m5 holds one model at a time and a person may be using it. Another model
-        # loaded: leave it alone. Ours already loaded: share it and don't unload it.
-        try:
-            loaded = [m["model"] for m in ollama("ps")["models"]]
-        except OSError as exc:
-            log.warning("m5 is not answering, skipped: %s", exc)
-            return {"skipped": "m5 is not answering"}
-        if loaded and MODEL not in loaded:
-            log.info("m5 is busy with %s, skipped", loaded[0])
-            return {"skipped": "m5 is busy with another model"}
-        ours = not loaded
-
-        done = failed = 0
+        result = {"new": len(new), "summarised": 0, "failed": 0}
+        ours = False  # we loaded the model, so we unload it
         try:
             for story in new:
                 started = time.monotonic()
                 try:
                     text = article_text(story["url"])
                 except Exception as exc:  # one bad page must not stop the rest
-                    failed += 1
+                    result["failed"] += 1
                     log.warning("id=%s article: %s", story["short_id"], exc)
                     continue
                 try:
+                    # m5 holds one model at a time and a person may be using it, so
+                    # look before every story. Another model loaded: leave it alone.
+                    # Ours already loaded by someone: share it and don't unload it.
+                    loaded = [m["model"] for m in ollama("ps")["models"]]
+                    if loaded and MODEL not in loaded:
+                        log.info("m5 is busy with %s, ending the run", loaded[0])
+                        result["skipped"] = "m5 is busy with another model"
+                        break
+                    ours = ours or not loaded
                     # 2m: long enough to reach the next story, short enough that a
                     # crash here doesn't leave 33 GB loaded on the desk.
                     summary = summarise(story["title"], text, "2m" if ours else None)
                 except OSError as exc:  # m5 went away: the rest would only time out too
-                    failed += 1
-                    log.warning("id=%s m5 stopped answering, ending the run: %s", story["short_id"], exc)
+                    log.warning("m5 is not answering, ending the run: %s", exc)
+                    result["skipped"] = "m5 is not answering"
                     break
                 except ValueError as exc:
-                    failed += 1
+                    result["failed"] += 1
                     log.warning("id=%s reply: %s", story["short_id"], exc)
                     continue
                 db.execute("INSERT OR REPLACE INTO lobsters VALUES (?, ?, ?, ?)",
                            (story["short_id"], summary, MODEL, int(time.time())))
-                done += 1
+                result["summarised"] += 1
                 log.info("id=%s words=%d elapsed=%.1fs", story["short_id"],
                          len(summary.split()), time.monotonic() - started)
         finally:
-            if ours and done:
+            if ours:
                 try:
                     ollama("generate", {"model": MODEL, "keep_alive": 0})  # unload
                 except OSError as exc:
                     log.warning("could not unload the model: %s", exc)
-        return {"new": len(new), "summarised": done, "failed": failed}
+        return result
     finally:
         db.close()
 
