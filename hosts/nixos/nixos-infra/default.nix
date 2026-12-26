@@ -29,7 +29,6 @@
     ./tell-hermes.nix
     ./healthchecks.nix
     ./gatus.nix
-    ./samsclub-popcorn.nix # TEMPORARY, expires 2026-12-12
     ./hn-summaries.nix
     ./agent-workbench.nix
     ./podcast.nix
