@@ -63,7 +63,11 @@
 # Update with the app's update button or `t3 update --yes`.
 #
 # No sops secrets here, so no .sops.yaml recipient is needed for this host.
-{pkgs, ...}: {
+{
+  config,
+  pkgs,
+  ...
+}: {
   imports = [./hardware-configuration.nix];
 
   # Matches the release the VM was installed with. NEVER bump this.
@@ -96,6 +100,23 @@
     "f /home/agent/.zshrc 0644 agent users -"
     "d /home/agent/src 0755 agent users -"
   ];
+
+  # The shared nix-gc timer runs as root and never prunes agent's own profile
+  # (~/.local/state/nix/profiles), whose old generations kept old packages
+  # alive. Run by hand: sudo systemctl start nix-gc-agent
+  systemd.services.nix-gc-agent = {
+    description = "Nix garbage collection for the agent user's profile";
+    startAt = "weekly";
+    serviceConfig = {
+      Type = "oneshot";
+      # SECURITY: runs as agent, not root, so it can only drop agent's own
+      # generations; the nix daemon does the store deletion.
+      User = "agent";
+      ExecStart = "${config.nix.package}/bin/nix-collect-garbage --delete-older-than 7d";
+    };
+  };
+  # Catch up after boot if the VM was off at the scheduled time, like nix-gc.
+  systemd.timers.nix-gc-agent.timerConfig.Persistent = true;
 
   environment.systemPackages = with pkgs; [
     nodejs_22

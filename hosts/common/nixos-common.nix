@@ -50,14 +50,24 @@
       # become mostly downloads.
       substituters = ["https://hodgesd-nix-config.cachix.org"];
       trusted-public-keys = ["hodgesd-nix-config.cachix.org-1:VRtYFrJXm6UAQOXZ1xLbMfGohWyLeXKFrNb8mCc2VmM="];
+      # Safety net between weekly GCs: when a build finds less than min-free
+      # left, the daemon collects garbage until max-free is available. It only
+      # deletes unreferenced paths, never profile generations.
+      min-free = 5 * 1024 * 1024 * 1024; # 5 GiB
+      max-free = 15 * 1024 * 1024 * 1024; # 15 GiB
     };
     channel.enable = false;
 
+    # Runs as root, so it prunes only root's and the system's generations. A
+    # user with their own nix profile needs their own job (see t3-code).
     gc = {
       automatic = true;
       dates = "weekly";
       options = "--delete-older-than 7d";
     };
+
+    # Hard-link identical store files (matching Darwin)
+    optimise.automatic = true;
   };
 
   nixpkgs.config.allowUnfree = true;
