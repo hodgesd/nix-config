@@ -32,7 +32,7 @@ shell prompt are `pve`, and the docs and Gatus call it `hp-mini`.
 
 | VMID | Name | vCPU | RAM | Disk | Managed by |
 |---|---|---|---|---|---|
-| 100 | `nixos-infra` | 4 | 12 GB | 40 GB | this repo ([NIXOS-INFRA.md](NIXOS-INFRA.md)) |
+| 100 | `nixos-infra` | 4 | 12 GB | 55 GB | this repo ([NIXOS-INFRA.md](NIXOS-INFRA.md)) |
 | 101 | `t3-code` | 4 | 12 GB, balloons to 8 | 64 GB | this repo (`hosts/nixos/t3-code/`) |
 | 102 | `cmy` | 2 | 4 GB | 20 GB | not this repo |
 
@@ -53,9 +53,9 @@ another.
 | `local-lvm` | thin pool `pve/data`: VM disks and snapshots | 141 GB |
 | `unas-vm-backups` | SMB share `VMBackups` on the NAS (`192.168.1.142`): VM backups only | NAS |
 
-**Watch the thin pool.** The virtual disks already add up to 124 GB of
-its 141 GB, so snapshots can fill it, and a full pool means write errors
-in every VM. On 2026-11-29 six old snapshots had it at 97.6%; deleting
+**Watch the thin pool.** The virtual disks add up to 139 GB of its
+141 GB, so there is no room to grow another one, snapshots can fill it,
+and a full pool means write errors in every VM. On 2026-11-29 six old snapshots had it at 97.6%; deleting
 them brought it to 61%. Nothing alerts on this. Check on `hp-mini`:
 
 ```bash
