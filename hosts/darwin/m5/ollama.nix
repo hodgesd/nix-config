@@ -79,7 +79,8 @@ in {
       # Shared with a person at the keyboard, so unlike the studio: one model
       # at a time (the two above total 51 GiB, over the ~48 GiB macOS gives
       # the GPU by default), unloaded after 30 idle minutes, and a bounded
-      # context (the automatic default can be 256k, which costs many GiB).
+      # context (the automatic default can be 256k, which costs many GiB). The
+      # last two are defaults: a client can ask for more in its request.
       OLLAMA_MAX_LOADED_MODELS = "1";
       OLLAMA_KEEP_ALIVE = "30m";
       OLLAMA_CONTEXT_LENGTH = "65536";

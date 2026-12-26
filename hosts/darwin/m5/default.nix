@@ -12,9 +12,8 @@
 
   # FileVault is ON, unlike the retired studio: this Mac has an iCloud session
   # and personal files. So there is no autoLoginUser either (macOS ignores it
-  # with FileVault on). After a power cut the box waits at the unlock screen
-  # and the models are down until someone unlocks it; docs/M5.md has the
-  # remote way in. Planned reboots: `sudo fdesetup authrestart`.
+  # with FileVault on). After any reboot the box waits at the unlock screen
+  # and the models are down until someone logs in at the desk (docs/M5.md).
 
   # Always on: the display may sleep, the machine may not.
   power = {
@@ -35,7 +34,7 @@
   # directory must exist first or the exclusion does not stick, and is created
   # as the user because the daemon runs as the user.
   system.activationScripts.extraActivation.text = ''
-    /usr/bin/sudo -u ${username} /bin/mkdir -p "/Users/${username}/.ollama"
-    /usr/bin/tmutil addexclusion "/Users/${username}/.ollama" >/dev/null 2>&1 || true
+    /usr/bin/sudo -u ${username} /bin/mkdir -p "/Users/${username}/.ollama/models"
+    /usr/bin/tmutil addexclusion "/Users/${username}/.ollama/models" >/dev/null 2>&1 || true
   '';
 }
