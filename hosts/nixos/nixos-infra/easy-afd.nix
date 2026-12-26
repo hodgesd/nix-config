@@ -282,8 +282,9 @@ in {
     wantedBy = ["multi-user.target"];
     after = ["network-online.target" "easy-afd.service"];
     wants = ["network-online.target"];
-    startLimitBurst = 5;
-    startLimitIntervalSec = 60;
+    # Never give up: the bot exits when api.telegram.org doesn't resolve, and
+    # a start limit left it dead after a boot without network (2026-12-25).
+    startLimitIntervalSec = 0;
     serviceConfig =
       hardening
       // {
@@ -293,7 +294,7 @@ in {
         ExecStart = "${pyEnv}/bin/python ${appDir}/scripts/telegram_brief.py";
         EnvironmentFile = config.sops.secrets.easy-afd-telegram-env.path;
         Restart = "always";
-        RestartSec = "10s";
+        RestartSec = "30s";
       };
   };
 
