@@ -50,13 +50,15 @@
 #     entry without it fails schema validation and the server silently
 #     falls back to defaults for the WHOLE file -- check the server log
 #     for "failed to parse settings.json" if a toggle seems to do nothing.)
-# opencode.json points OpenCode at the Mac Studio's Ollama over the
-# tailnet (MagicDNS name on purpose: Ollama 403s any other Host header).
-# The Studio was retired from this repo in #121 while the hardware stays
-# up pending a keep/return decision; if it goes back, delete that JSON
-# and `nix profile remove opencode` here. T3 Code 0.1.x calls OpenCode
-# 1.14–1.x "graceful" (2.0.18+ "supported", not yet on npm stable);
-# verified 1.18.33 end to end against the Studio on 2026-11-08.
+# opencode.json points OpenCode at m5's Ollama over the tailnet
+# (MagicDNS name on purpose: Ollama 403s any other Host header). `context`
+# must match OLLAMA_CONTEXT_LENGTH in hosts/darwin/m5/ollama.nix, so OpenCode
+# compacts a long session before it outgrows what Ollama gives it. Use
+# OpenCode 2.6.7+: 1.18.33 often hangs here with a CPU core pinned and memory
+# climbing until this VM's agents stall, though m5 has already answered. A
+# short wait can also be m5 swapping models (it loads one at a time). m5 is
+# down after a reboot until someone logs in at the desk (docs/M5.md). T3 Code 0.1.x calls OpenCode 1.14–1.x "graceful"
+# (2.0.18+ "supported", not yet on npm stable).
 # Mint a pairing link with `~/.t3/runtime/versions/<ver>/t3 pair --tailscale`.
 # Update with the app's update button or `t3 update --yes`.
 #

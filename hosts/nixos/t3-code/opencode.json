@@ -5,16 +5,16 @@
   "provider": {
     "ollama": {
       "npm": "@ai-sdk/openai-compatible",
-      "name": "Studio (Ollama, tailnet)",
+      "name": "m5 (Ollama, tailnet)",
       "options": {
-        "baseURL": "http://studio.jaguar-duckbill.ts.net:11434/v1"
+        "baseURL": "http://m5.jaguar-duckbill.ts.net:11434/v1"
       },
       "models": {
-        "qwen3.8:27b-mlx": {
-          "name": "Qwen3.8 27B dense (MLX)",
+        "qwen4:35b-a3b-nvfp4": {
+          "name": "Qwen4 35B-A3B MoE (MLX)",
           "limit": {
-            "context": 262144,
-            "output": 65536
+            "context": 65536,
+            "output": 16384
           },
           "attachment": true,
           "modalities": {
@@ -27,11 +27,11 @@
             ]
           }
         },
-        "qwen3.6:35b-a3b-nvfp4": {
-          "name": "Qwen3.6 35B-A3B MoE (MLX)",
+        "qwen3.8:27b-mlx": {
+          "name": "Qwen3.8 27B dense (MLX)",
           "limit": {
-            "context": 262144,
-            "output": 65536
+            "context": 65536,
+            "output": 16384
           },
           "attachment": true,
           "modalities": {
