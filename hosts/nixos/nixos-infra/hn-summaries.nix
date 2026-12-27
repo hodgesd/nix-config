@@ -22,6 +22,12 @@
 # plugin falls back to local cache → HN Companion → local llm on its own.
 # State to delete afterwards: /var/lib/private/hn-summaries. Then revoke the
 # key at OpenRouter and drop the sops entry.
+#
+# Lobste.rs: the same service also serves article summaries (hn-summaries/
+# lobsters.py), written by the local model on m5 on the timer below, so they
+# cost nothing. Disable just that: remove the hn-summaries-lobsters service
+# and timer. Summaries already stored are still served; new stories fall back
+# to each article's own description.
 {
   config,
   lib,
@@ -53,8 +59,17 @@
   warmEvery = "*:0/30"; # OnCalendar for the front-page warmer
   warmTop = 15; # Algolia front_page hits per warm run (the plugin shows 15)
 
-  pyEnv = pkgs.python3.withPackages (ps: [ps.aiohttp ps.beautifulsoup4]);
-  app = ./hn-summaries/server.py;
+  # Lobste.rs summaries. The full MagicDNS name, or Ollama answers 403. Qwen4
+  # beat Qwen3.8 27B on all five articles of the 2026-12-26 trial, in about
+  # half the time (docs/HN-SUMMARIES.md).
+  lobstersOllamaUrl = "http://m5.jaguar-duckbill.ts.net:11434";
+  lobstersModel = "qwen4:35b-a3b-nvfp4";
+  # Four batches a day, not every refresh: each run loads 33 GB on the machine
+  # someone works at, for a minute or two.
+  lobstersEvery = "*-*-* 05,11,16,21:20:00";
+
+  pyEnv = pkgs.python3.withPackages (ps: [ps.aiohttp ps.beautifulsoup4 ps.trafilatura]);
+  app = ./hn-summaries; # the directory: server.py imports lobsters.py
 
   # Warmer: fetch the front page from Algolia and ask the service — through
   # its own loopback port, so the single-flight locks and the daily cap
@@ -104,6 +119,8 @@ in {
       HN_LLM_TIMEOUT = toString llmTimeout;
       HN_THREAD_CHAR_BUDGET = toString threadCharBudget;
       HN_MISS_TTL_HOURS = toString missTtlHours;
+      LOBSTERS_OLLAMA_URL = lobstersOllamaUrl;
+      LOBSTERS_MODEL = lobstersModel;
       PYTHONUNBUFFERED = "1"; # ledger lines reach the journal as they happen
     };
 
@@ -120,7 +137,7 @@ in {
         # be regenerated, and the ledger is also in the journal.
         DynamicUser = true;
         StateDirectory = "hn-summaries";
-        ExecStart = "${pyEnv}/bin/python3 ${app}";
+        ExecStart = "${pyEnv}/bin/python3 ${app}/server.py";
         # Read by systemd as root before dropping privileges (the secret is
         # root-only 0400), same as every other EnvironmentFile on this host.
         EnvironmentFile = config.sops.secrets.hn-summaries-env.path;
@@ -151,5 +168,27 @@ in {
       Persistent = true;
       RandomizedDelaySec = "3m";
     };
+  };
+
+  # m5 being off or busy is not a failure: the service answers {"skipped": …}
+  # and the next run picks the stories up. No Persistent: a missed run is not
+  # worth loading m5 for at boot.
+  systemd.services.hn-summaries-lobsters = {
+    description = "Summarise new Lobste.rs front-page articles on m5";
+    after = ["network-online.target" "hn-summaries.service"];
+    wants = ["network-online.target"];
+    requires = ["hn-summaries.service"];
+    serviceConfig =
+      hardening
+      // {
+        Type = "oneshot";
+        DynamicUser = true;
+        ExecStart = "${lib.getExe pkgs.curl} -fsS -m 1800 -X POST http://127.0.0.1:${toString port}/lobsters/refresh";
+      };
+  };
+
+  systemd.timers.hn-summaries-lobsters = {
+    wantedBy = ["timers.target"];
+    timerConfig.OnCalendar = lobstersEvery;
   };
 }
