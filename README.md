@@ -49,6 +49,7 @@ just deploy         # activate nixos-infra
 |---|---|
 | `just` | build and switch this Mac |
 | `just build` / `just trace` | build only / build with `--show-trace` |
+| `just eval-all` | evaluate every host, Macs and NixOS, without building |
 | `just deploy-check` / `just deploy` | dry-activate / activate nixos-infra |
 | `just update` | bump every input on the 26.05 release branches |
 | `just gc [days]` | drop generations older than 14 days, optimise the store |

@@ -21,6 +21,27 @@ switch target_host=hostname: (build target_host)
   @echo "switching to new config for {{target_host}}"
   sudo ./result/sw/bin/darwin-rebuild switch --flake ".#{{target_host}}"
 
+# Evaluate every darwin and nixos host (drvPath only, no builds); exits non-zero if any fails
+[macos]
+eval-all:
+  #!/usr/bin/env bash
+  set -uo pipefail
+  fail=0
+  # Host names come from the flake, so new hosts are checked without editing this recipe
+  names() { nix eval --raw ".#$1" --apply 'c: builtins.concatStringsSep " " (builtins.attrNames c)'; }
+  check() {
+    if nix eval --raw "$1" >/dev/null; then echo "ok      $2"; else echo "FAILED  $2"; fail=1; fi
+  }
+  darwin=$(names darwinConfigurations) || { echo "could not list darwinConfigurations"; exit 1; }
+  nixos=$(names nixosConfigurations) || { echo "could not list nixosConfigurations"; exit 1; }
+  for h in $darwin; do
+    check ".#darwinConfigurations.$h.system.drvPath" "darwin $h"
+  done
+  for h in $nixos; do
+    check ".#nixosConfigurations.$h.config.system.build.toplevel.drvPath" "nixos $h"
+  done
+  exit "$fail"
+
 ### nixos (run from the Mac)
 
 # Deploy a nixos host: eval locally, build + activate on the host over tailscale.
