@@ -24,6 +24,9 @@ just build            # or: just build mbp
 # Macs: build with --show-trace
 just trace
 
+# Evaluate every host without building (after changing a common module)
+just eval-all
+
 # NixOS: dry-run / deploy nixos-infra from the Mac
 just deploy-check
 just deploy
