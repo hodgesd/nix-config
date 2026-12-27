@@ -5,13 +5,14 @@ These workflows verify this config so breakage shows up before `darwin-rebuild s
 | Workflow | Trigger | Runner | What it does |
 |---|---|---|---|
 | `eval.yaml` | every push / PR | Linux (free, fast) | Evaluates every host. Catches syntax errors, bad options, module conflicts, per-host metadata branches. No build. |
-| `build.yaml` | `flake.lock` change, nightly, manual | macOS | Full `nix build` of every host (macOS runners for the Macs, Linux for the NixOS VMs); pushes the NixOS results to Cachix. The Macs only pull: their closures contain the private billfiler source and the cache is public. |
+| `build.yaml` | every PR, `flake.lock` change, nightly, manual | Linux | Full `nix build` of the NixOS hosts; pushes the results to Cachix. |
+| `build-mac.yaml` | `flake.lock` change (PR or main), nightly, manual | macOS | Full `nix build` of mbp, mini and m5. Not every PR, because Mac runners are scarce and queued jobs get cancelled. Only pulls from Cachix: the Macs' closures contain the private billfiler source and the cache is public. |
 | `renovate.yaml` | weekly, manual | Linux | Self-hosted Renovate: one grouped PR for the homelab compose images, one for `flake.lock` inputs and one for the GitHub Actions these workflows use (rules in `/renovate.json`), all gated by Eval/Build. |
 
 ## One-time setup
 
-`build.yaml` needs the Cachix cache, `renovate.yaml` needs a PAT, and both
-`eval.yaml` and `build.yaml` need the billfiler deploy key (step 5).
+`build.yaml` needs the Cachix cache, `renovate.yaml` needs a PAT, and
+`eval.yaml` and both build workflows need the billfiler deploy key (step 5).
 
 ### 1. Create a free Cachix cache
 

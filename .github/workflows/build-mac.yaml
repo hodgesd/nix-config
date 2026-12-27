@@ -1,0 +1,65 @@
+# Full macOS build of the Macs in daily use. GitHub's Mac runners are scarce:
+# jobs were often cancelled before starting, so a red X said nothing about the
+# config. Builds therefore run only when flake.lock changes (the risky
+# dependency bump), nightly, or on demand. Every PR still evaluates every Mac
+# (eval.yaml); for other risky changes run `just build <host>` on a Mac.
+#
+# air is left out because it is rarely used; eval.yaml still covers it.
+name: Build Macs 🍎
+
+on:
+  pull_request:
+    paths: &paths
+      - flake.lock
+      # So a change to this file is tested before it merges.
+      - .github/workflows/build-mac.yaml
+  push:
+    branches:
+      - main
+    paths: *paths
+  schedule:
+    # nightly at 07:00 UTC
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build ${{ matrix.host }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [mbp, mini, m5]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # flake.nix has a private input; nix cannot evaluate a darwin host
+      # without being able to read it.
+      - uses: ./.github/actions/private-flake-key
+        with:
+          key: ${{ secrets.BILLFILER_DEPLOY_KEY }}
+      - uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
+        with:
+          # agent-workbench-client.nix installs herdr (a Rust+Zig source
+          # build) on mbp/air; numtide's cache turns it into a download.
+          extra-conf: |
+            extra-substituters = https://cache.numtide.com
+            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+      - uses: cachix/cachix-action@ad2ddac53f961de1989924296a1f236fcfbaa4fc # v15
+        with:
+          name: hodgesd-nix-config
+          # No authToken on purpose, and it is not an oversight: pulling from a
+          # public cache needs none, and without one cachix has no push
+          # credential at all. That is a second barrier behind skipPush -- drop
+          # skipPush later and this job still cannot publish anything.
+          #
+          # hodgesd-nix-config is a PUBLIC cache and every Mac's closure now
+          # contains billfiler, whose repo is private -- its store path holds
+          # the readable .py source. Pushing here would publish that source to
+          # anyone who reads a store path out of these logs. Pull still works,
+          # so CI stays fast; what is lost is fresh Mac paths for local
+          # `darwin-rebuild switch`. pushFilter is NOT an alternative: cachix
+          # documents that it does not hold for a path inside the closure of
+          # something that is pushed, and billfiler is exactly that.
+          skipPush: true
+      - name: Build ${{ matrix.host }}
+        run: nix build -L ".#darwinConfigurations.${{ matrix.host }}.system"
