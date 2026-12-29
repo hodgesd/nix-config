@@ -77,8 +77,8 @@ in {
       # Rebuilds only converge to this config (install missing, cleanup
       # undeclared) — they never upgrade what's installed. That keeps
       # `just` fast and deterministic, avoids one bad cask download failing
-      # the whole activation, and can't upgrade OrbStack out from under the
-      # mini's containers mid-switch. Upgrade deliberately instead:
+      # the whole activation, and can't upgrade OrbStack out from under
+      # running containers mid-switch. Upgrade deliberately instead:
       # `brew upgrade && mas upgrade`.
       upgrade = false;
     };
@@ -129,15 +129,13 @@ in {
     # app on that host's next activation.
     casks =
       [
-        # Container runtime. The mini needs it: the notam_server GitHub runner
-        # there deploys with docker-compose.
-        "orbstack"
         "fastmail" # kept on the mini by choice
         "git-credential-manager" # the mini's own git config points at it
         # The mini's vault bridge and podcast watcher read the iCloud vault.
         "obsidian"
       ]
       ++ lib.optionals (!isServer) [
+        "orbstack" # container runtime; the mini runs no containers
         "karabiner-elements" # configured by darwin/desktop/karabiner.nix
         "swiftbar" # configured by darwin/desktop/swiftbar-config.nix
         "balenaetcher"
