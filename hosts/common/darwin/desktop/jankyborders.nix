@@ -4,10 +4,11 @@
   config,
   pkgs,
   lib,
+  machine,
   ...
 }: {
   # Auto-start JankyBorders at login via launchd
-  home-manager.users.${config.majordouble.user} = {
+  home-manager.users.${config.majordouble.user} = lib.mkIf (machine.primaryUse != "server") {
     launchd.agents.jankyborders = {
       enable = true;
       config = {

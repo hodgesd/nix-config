@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  machine,
   pkgs,
   ...
 }: {
@@ -13,7 +14,7 @@
   # Disable the default skhd service to avoid conflict with the brew-managed one.
   services.skhd.enable = false;
 
-  home-manager.users.${config.majordouble.user} = {
+  home-manager.users.${config.majordouble.user} = lib.mkIf (machine.primaryUse != "server") {
     # First-time bootstrap: register skhd's LaunchAgent via its own command.
     # Idempotent across rebuilds: skips if a skhd launchd job is already loaded.
     home.activation.startSkhd = ''

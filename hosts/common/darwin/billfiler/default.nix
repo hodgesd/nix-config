@@ -4,11 +4,12 @@
 # the menu bar shows the month against last month, last year, and that
 # vendor's own trailing average. Upstream: github.com/hodgesd/billfiler.
 #
-# Every Mac gets the CLI and the menu bar plugin; ONLY the mini runs the
-# mover. That split is the mkIf below rather than a flag to remember, because
-# it is not a preference: the mover's lock lives under
-# ~/Library/Application Support, so it does not protect across machines. Two
-# Macs watching one iCloud inbox would race for the same PDF.
+# Every Mac gets the CLI, and every Mac but the mini the menu bar plugin
+# (SwiftBar is not on the mini); ONLY the mini runs the mover. That split is
+# the mkIf below rather than a flag to remember, because it is not a
+# preference: the mover's lock lives under ~/Library/Application Support, so it
+# does not protect across machines. Two Macs watching one iCloud inbox would
+# race for the same PDF.
 #
 # Deliberately NOT declarative:
 #   - The UNAS share's credential (user bill-filer). It is a Keychain entry,
@@ -56,7 +57,7 @@
 in {
   environment.systemPackages = [billfiler];
 
-  # Menu bar on every Mac, reading the index off the share.
+  # Menu bar on every Mac with SwiftBar, reading the index off the share.
   # Sourced from the billfiler input rather than the swiftbar_plugins repo so
   # the plugin and the CLI it shells out to move as one.
   home-manager.users.${config.majordouble.user}.programs.swiftbar.plugins = {
@@ -148,7 +149,8 @@ in {
               down "could not mount //bill-filer@${nas}/Data on /Volumes/Data"
             fi
             # The menu refreshes every 4h; without this it shows the
-            # share-offline error for hours after the share is back.
+            # share-offline error for hours after the share is back. The mini
+            # has no SwiftBar; `|| true` covers it.
             open -g "swiftbar://refreshplugin?name=bills" || true
           fi
 

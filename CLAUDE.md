@@ -173,10 +173,10 @@ masApps = { "App Name" = 123; };  # Mac App Store (ID from mas search)
 
 These are **allowlists per machine role**. Servers (`machine.primaryUse ==
 "server"`, i.e. the mini) get a short deliberate subset; workstations get
-everything. `brew bundle` is all-or-nothing, so every cask listed for a
-host is a third-party download URL that can fail its `darwin-rebuild` —
-keep the server's list minimal. Adding to the shared list does not affect
-servers unless you add it to their group too.
+everything. In `homebrew.nix` the first cask list goes to every Mac and the
+`!isServer` one to workstations: put desktop apps in the second. `brew bundle`
+is all-or-nothing, so every cask listed for a host is a third-party download
+URL that can fail its `darwin-rebuild` — keep the first list minimal.
 
 ### System Preferences
 

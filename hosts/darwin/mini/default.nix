@@ -116,6 +116,11 @@ in {
     '';
   };
 
+  # No desktop here since m5 took over (2026-12): `primaryUse = "server"` drops
+  # the desktop apps, SwiftBar and the hotkeys. The wallpaper setter needs the
+  # desktoppr cask, which went with them.
+  majordouble.wallpaper.enable = false;
+
   # Come back by itself after a power cut or a panic (to the unlock screen,
   # per above), and never sleep out from under the monitors.
   power = {
