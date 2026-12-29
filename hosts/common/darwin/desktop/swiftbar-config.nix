@@ -4,8 +4,9 @@
   pkgs,
   lib,
   inputs,
+  machine,
   ...
-}: {
+}: lib.mkIf (machine.primaryUse != "server") {
   home-manager.users.${config.majordouble.user} = {
     programs.swiftbar = {
       enable = true;

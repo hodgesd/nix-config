@@ -5,7 +5,10 @@
   machine,
   pkgs,
   ...
-}: {
+}: let
+  # The mini. It gets only what its server jobs need; see `casks` below.
+  isServer = machine.primaryUse == "server";
+in {
   # Set Homebrew environment variables
   environment.variables = {
     # Update Homebrew once per day instead of on every command
@@ -84,26 +87,29 @@
       brewfile = true;
     };
 
-    brews = [
-      # darwin/desktop/skhd.nix writes ~/.config/skhd/skhdrc and bootstraps
-      # the service on every darwin host.
-      "jackielii/tap/my-skhd"
-      "mas" # keep brew's mas current; nix's pkgs.mas is only the PATH fallback
-      "opencode"
-      # 2026-08-30 formulae curation (mini converge): everything else on the
-      # old installed set was either nix-duplicated (git, gh, btop, go, nmap,
-      # wget, iperf3, fastfetch, … — see common-packages.nix) or runtime
-      # cruft nix manages better (php, node, nvm, python@). These two are
-      # macOS-specific and not in nixpkgs' closure here:
-      "mactop" # Apple-Silicon per-core/GPU top
-      "screenresolution"
-      # Phase 4 apple bridge: fast EventKit reads (events + reminders).
-      # Deliberately brew, not nix (not in nixpkgs) — and the TCC grant
-      # keys on this stable binary, surviving nix env rebuilds.
-      "ical-buddy"
-    ];
+    brews =
+      [
+        "mas" # keep brew's mas current; nix's pkgs.mas is only the PATH fallback
+        # Phase 4 apple bridge: fast EventKit reads (events + reminders).
+        # Deliberately brew, not nix (not in nixpkgs) — and the TCC grant
+        # keys on this stable binary, surviving nix env rebuilds.
+        "ical-buddy"
+      ]
+      ++ lib.optionals (!isServer) [
+        # darwin/desktop/skhd.nix writes ~/.config/skhd/skhdrc and bootstraps
+        # the service on every workstation Mac.
+        "jackielii/tap/my-skhd"
+        "opencode"
+        # 2026-08-30 formulae curation (mini converge): everything else on the
+        # old installed set was either nix-duplicated (git, gh, btop, go, nmap,
+        # wget, iperf3, fastfetch, … — see common-packages.nix) or runtime
+        # cruft nix manages better (php, node, nvm, python@). These two are
+        # macOS-specific and not in nixpkgs' closure here:
+        "mactop" # Apple-Silicon per-core/GPU top
+        "screenresolution"
+      ];
     taps = [
-      "jackielii/tap"
+      "jackielii/tap" # my-skhd; kept on the mini too, a tap alone installs nothing
       # Kept from the 2026-08-30 mini cleanup (deliberately NOT untapped):
       "hpedrorodrigues/tools"
       "nikitabobko/tap"
@@ -113,18 +119,25 @@
       # core and re-declaring them can error on modern brews.
     ];
 
-    # One cask list for every darwin host. The per-role allowlist was
-    # collapsed on 2026-08-19: the mini deliberately installs the full
-    # workstation set for now, pending a decision on which apps are
-    # mbp-only. Two standing cautions from the allowlist era still apply:
-    # `brew bundle` is all-or-nothing, so one rotted vendor download URL
-    # fails the whole activation (the pinned fastmail 1.0.7 404ing blocked
-    # a mini switch on 2026-08-09), and onActivation.cleanup is
-    # "uninstall", so removing an entry (or leaving an installed app
-    # undeclared) removes the app on that host's next activation.
+    # Two lists: what every Mac gets, and the desktop set for the Macs
+    # someone sits at. The mini stopped being a desktop when m5 took over
+    # (2026-12), so it gets the first list only. Before adding to that list,
+    # remember `brew bundle` is all-or-nothing: one rotted vendor download URL
+    # fails the whole activation (the pinned fastmail 1.0.7 404ing blocked a
+    # mini switch on 2026-08-09). onActivation.cleanup is "uninstall", so
+    # removing an entry (or leaving an installed app undeclared) removes the
+    # app on that host's next activation.
     casks =
       [
-        "orbstack" # container runtime on every Mac
+        # Container runtime. The mini needs it: the notam_server GitHub runner
+        # there deploys with docker-compose.
+        "orbstack"
+        "fastmail" # kept on the mini by choice
+        "git-credential-manager" # the mini's own git config points at it
+        # The mini's vault bridge and podcast watcher read the iCloud vault.
+        "obsidian"
+      ]
+      ++ lib.optionals (!isServer) [
         "karabiner-elements" # configured by darwin/desktop/karabiner.nix
         "swiftbar" # configured by darwin/desktop/swiftbar-config.nix
         "balenaetcher"
@@ -162,10 +175,8 @@
         # loaded slower (~14 s, hairpin via the ISP) than this app. iPad,
         # if ever needed: app.diagrams.net has the same client-side model.
         "drawio"
-        "fastmail"
         "fluidvoice" # voice-to-text dictation; installed by hand on mbp 2026-09-13
         "ghostty"
-        "git-credential-manager"
         "google-chrome"
         "google-gemini"
         "helium-browser" # ungoogled-chromium based; trial alongside Vivaldi (2026-11)
@@ -176,7 +187,6 @@
         "microsoft-auto-update"
         "microsoft-teams"
         "netnewswire"
-        "obsidian"
         "openclip" # open-source selected-text popup; replaced popclip 2026-11-14
         "opencode-desktop"
         "rectangle"
@@ -191,16 +201,10 @@
         "vivaldi"
         "whatcable"
         "xnapper"
-        # T3 Code desktop client, on every Mac including the mini (2026-12-18).
-        # Self-updating beta, hence the cask rather than nixpkgs' t3code
-        # (store-pinned, so its updater can't apply). On the mini it runs as
-        # derrickhodges beside the t3agent server daemon (darwin/mini/
-        # t3-server.nix): separate HOME, so separate ~/.t3, and the app's
-        # backend scans upward from 3773 for a free port, so it lands on 3774+
-        # while the daemon holds 3773. Caveat: if the app launches while the
-        # daemon is down (mid-update), the app takes 3773 and the daemon's
-        # restart fails until the app quits; `tailscale serve` :8324 would
-        # then front the app's backend instead.
+        # T3 Code desktop client. Self-updating beta, hence the cask rather
+        # than nixpkgs' t3code (store-pinned, so its updater can't apply). The
+        # mini runs only the t3agent server daemon (darwin/mini/t3-server.nix),
+        # which does not use this app.
         "t3-code"
       ];
 
@@ -210,7 +214,7 @@
     # uncommitted in the mini's checkout since 2026-01; gating it on the
     # machine registry is the same fix the repo already uses for
     # laptop-only settings (see darwin/laptop-defaults.nix).
-    masApps = lib.mkIf (machine.primaryUse != "server") ({
+    masApps = lib.mkIf (!isServer) ({
       "1Blocker" = 1365531024;
       "Actions" = 1586435171;
       "Airport Madness 3D Volume 2" = 1321684059;

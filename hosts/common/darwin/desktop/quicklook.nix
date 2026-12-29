@@ -1,4 +1,9 @@
-{config, ...}: {
+{
+  config,
+  lib,
+  machine,
+  ...
+}: {
   # Quick Look syntax highlighting for source files (.py etc.) comes from the
   # `syntax-highlight` cask (sbarex) declared in ../homebrew.nix. It ships a
   # Quick Look *app extension*, and macOS only registers those when the host
@@ -15,7 +20,7 @@
   # receipt still says installed (seen on mbp and mini, 2026-09-02), and a
   # `brew reinstall` inside activation would put a network download on the
   # switch path — exactly the failure mode ../homebrew.nix warns about.
-  home-manager.users.${config.majordouble.user} = {
+  home-manager.users.${config.majordouble.user} = lib.mkIf (machine.primaryUse != "server") {
     home.activation.registerSyntaxHighlightQuickLook = ''
       appex="/Applications/Syntax Highlight.app/Contents/PlugIns/Syntax Highlight Quick Look Extension.appex"
       if [ -e "$appex" ]; then

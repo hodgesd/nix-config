@@ -1,10 +1,11 @@
 # hosts/common/darwin/karabiner.nix
 { config
 , lib
+, machine
 , pkgs
 , ...
 }: {
-  home-manager.users.${config.majordouble.user} = {
+  home-manager.users.${config.majordouble.user} = lib.mkIf (machine.primaryUse != "server") {
     # Caps Lock accepts already-held modifiers ("optional": any). Without it,
     # Cmd or Fn pressed first passes a real Caps Lock through instead of meh, so
     # e.g. Hyper+R reaches the front app as Cmd+R.
