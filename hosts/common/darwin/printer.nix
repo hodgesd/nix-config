@@ -24,17 +24,6 @@ in {
   system.activationScripts.postActivation.text = ''
     echo "setting up printer ${queue}..." >&2
 
-    # Delete the Canon queues macOS added from Bonjour under the old names.
-    # Activation runs with `set -e -o pipefail` and grep exits 1 when nothing
-    # matches, so collect the names first and never fail on an empty list.
-    stale=$(/usr/bin/lpstat -v 2>/dev/null \
-      | /usr/bin/sed -n 's/^device for \([^:]*\):.*/\1/p' \
-      | /usr/bin/grep -E '^Canon_(644C|MF642C)' \
-      | /usr/bin/grep -vx '${queue}' || true)
-    for q in $stale; do
-      /usr/sbin/lpadmin -x "$q" || true
-    done
-
     if /usr/bin/lpstat -v '${queue}' >/dev/null 2>&1; then
       # Already there: keep it pointed at the stable URI.
       /usr/sbin/lpadmin -p '${queue}' -E -v '${uri}' || true
@@ -45,6 +34,21 @@ in {
       /usr/sbin/lpadmin -p '${queue}' -E -v '${uri}' -m everywhere \
         -D 'Canon MF644C' -L 'Hodges Office' -o printer-is-shared=false \
         || echo "warning: printer not reachable; ${queue} will be added on the next darwin-rebuild" >&2
+    fi
+
+    # Then delete the Canon queues macOS added from Bonjour under the old names,
+    # but only once the pinned queue exists: if the printer was off just now, an
+    # old queue is the only one this Mac has. Activation runs with
+    # `set -e -o pipefail` and grep exits 1 when nothing matches, so collect the
+    # names first and never fail on an empty list.
+    if /usr/bin/lpstat -v '${queue}' >/dev/null 2>&1; then
+      stale=$(/usr/bin/lpstat -v 2>/dev/null \
+        | /usr/bin/sed -n 's/^device for \([^:]*\):.*/\1/p' \
+        | /usr/bin/grep -E '^Canon_(644C|MF642C)' \
+        | /usr/bin/grep -vx '${queue}' || true)
+      for q in $stale; do
+        /usr/sbin/lpadmin -x "$q" || true
+      done
     fi
 
     /usr/sbin/lpadmin -d '${queue}' 2>/dev/null || true
