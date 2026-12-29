@@ -8,6 +8,7 @@ the firewall in hosts/common/nixos-common.nix keeps it off the LAN):
   GET /hn?ids=1,2,3&llm=1        {"<id>": {"summary", "source", "model", "fetched_at"}, ...}
                                  missing ids are omitted; llm=0 never spends money
   GET /lobsters?ids=...          Lobste.rs article summaries; see lobsters.py
+  POST /articles                 other sections' article summaries; see lobsters.py
 
 Pipeline per id: SQLite -> miss marker -> HN Companion (free) -> Algolia thread
 text -> OpenRouter chat completion. The thread flattening, the prompt and the
@@ -491,7 +492,7 @@ async def handle_healthz(request: web.Request) -> web.Response:
 
 
 async def make_app() -> web.Application:
-    app = web.Application(client_max_size=1024)  # GET only; nothing to upload
+    app = web.Application(client_max_size=64 * 1024)  # /articles posts up to 50 URLs and titles
     timeout = ClientTimeout(total=REQUEST_TIMEOUT)
     session = aiohttp.ClientSession(timeout=timeout)
     app["service"] = Service(Store(DB_PATH), session)

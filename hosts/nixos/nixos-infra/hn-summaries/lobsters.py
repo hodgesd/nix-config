@@ -1,13 +1,20 @@
-"""Lobste.rs article summaries, written by a local model on m5. Used by server.py.
+"""Article summaries, written by a local model on m5. Used by server.py.
+
+Lobste.rs front-page stories, plus whatever the daily_news plugin asks about.
 
   GET  /lobsters?ids=12fja2,h30ad1   {"<id>": {"summary", "model", "fetched_at"}, ...}
                                      missing ids are omitted; never waits for a model
-  POST /lobsters/refresh             summarise new front-page stories; loopback only
-                                     (the hn-summaries-lobsters timer)
+  POST /articles                     {"articles": [{"url", "title"}, ...]}, answered with
+                                     {"<url>": {"summary", "model", "fetched_at"}, ...}; urls
+                                     without a summary are omitted and queued for the next
+                                     refresh, so the plugin's feed list lives only in the plugin
+  POST /lobsters/refresh             summarise new front-page stories, then the /articles
+                                     queue; loopback only (the hn-summaries-lobsters timer)
 
 m5 is somebody's desktop and may be off, so a refresh is best effort: whatever it
 could not do is tried again on the next run while the story is still on the front
-page, and the plugin shows the article's own description meanwhile.
+page (or still being asked about), and the plugin shows the article's own
+description meanwhile.
 """
 import asyncio
 import ipaddress
@@ -39,6 +46,10 @@ MIN_WORDS = 200  # less is a paywall, a login page or a video, not an article
 MAX_ARTICLE_CHARS = 80_000  # ~20k tokens, well inside m5's 64k context
 MAX_PAGE_BYTES = 10_000_000
 LLM_TIMEOUT = 120
+MAX_ARTICLES = 50  # per /articles request; the plugin's largest section is 20 rows
+MAX_QUEUED = 100  # per refresh, newest request first: ~10 minutes of m5
+QUEUE_HOURS = 24  # a story no Mac has asked about for this long has left the menu
+MAX_TRIES = 4  # a day of failed fetches or replies: a paywall, a bot check, a video
 USER_AGENT = "Mozilla/5.0 (compatible; hn-summaries/1.0)"
 
 # Trialled 2026-12-26 on five articles; docs/HN-SUMMARIES.md has the result.
@@ -55,12 +66,16 @@ SYSTEM_PROMPT = (
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lobsters (
     id TEXT PRIMARY KEY, summary TEXT NOT NULL, model TEXT NOT NULL, fetched_at INTEGER NOT NULL);
+-- summary is NULL while a story is queued; asked_at is when a Mac last wanted it
+CREATE TABLE IF NOT EXISTS articles (
+    url TEXT PRIMARY KEY, title TEXT NOT NULL, asked_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+    summary TEXT, model TEXT, fetched_at INTEGER);
 """
 
 
 def connect() -> sqlite3.Connection:
     db = sqlite3.connect(DB_PATH, isolation_level=None)
-    db.execute(SCHEMA)
+    db.executescript(SCHEMA)
     return db
 
 
@@ -148,62 +163,93 @@ def summarise(title: str, text: str, keep_alive: Optional[str]) -> str:
 
 # ── Refresh ───────────────────────────────────────────────────────────────────
 def refresh() -> dict:
-    """Summarise front-page stories that have no summary yet. Blocking; run in a thread."""
+    """Summarise the stories that have no summary yet. Blocking; run in a thread."""
     db = connect()
     try:
-        stories = json.loads(fetch(FRONT_PAGE_URL))[:STORIES]
-        known = {row[0] for row in db.execute("SELECT id FROM lobsters")}
-        # Text-only posts have no url; the plugin shows the post itself.
-        new = [s for s in stories if s.get("url") and s["short_id"] not in known]
-        if not new:
-            return {"new": 0}
-
-        result = {"new": len(new), "summarised": 0, "failed": 0}
-        ours = False  # we loaded the model, so we unload it
-        try:
-            for story in new:
-                started = time.monotonic()
-                try:
-                    text = article_text(story["url"])
-                except Exception as exc:  # one bad page must not stop the rest
-                    result["failed"] += 1
-                    log.warning("id=%s article: %s", story["short_id"], exc)
-                    continue
-                try:
-                    # m5 holds one model at a time and a person may be using it, so
-                    # look before every story. Another model loaded: leave it alone.
-                    # Ours already loaded by someone: share it and don't unload it.
-                    loaded = [m["model"] for m in ollama("ps")["models"]]
-                    if loaded and MODEL not in loaded:
-                        log.info("m5 is busy with %s, ending the run", loaded[0])
-                        result["skipped"] = "m5 is busy with another model"
-                        break
-                    ours = ours or not loaded
-                    # 2m: long enough to reach the next story, short enough that a
-                    # crash here doesn't leave 33 GB loaded on the desk.
-                    summary = summarise(story["title"], text, "2m" if ours else None)
-                except OSError as exc:  # m5 went away: the rest would only time out too
-                    log.warning("m5 is not answering, ending the run: %s", exc)
-                    result["skipped"] = "m5 is not answering"
-                    break
-                except ValueError as exc:
-                    result["failed"] += 1
-                    log.warning("id=%s reply: %s", story["short_id"], exc)
-                    continue
-                db.execute("INSERT OR REPLACE INTO lobsters VALUES (?, ?, ?, ?)",
-                           (story["short_id"], summary, MODEL, int(time.time())))
-                result["summarised"] += 1
-                log.info("id=%s words=%d elapsed=%.1fs", story["short_id"],
-                         len(summary.split()), time.monotonic() - started)
-        finally:
-            if ours:
-                try:
-                    ollama("generate", {"model": MODEL, "keep_alive": 0})  # unload
-                except OSError as exc:
-                    log.warning("could not unload the model: %s", exc)
-        return result
+        new = new_lobsters(db) + new_articles(db)
+        return summarise_new(db, new) if new else {"new": 0}
     finally:
         db.close()
+
+
+def new_lobsters(db: sqlite3.Connection) -> list:
+    """(table, key, title, url) per front-page story without a summary."""
+    try:
+        stories = json.loads(fetch(FRONT_PAGE_URL))[:STORIES]
+    except Exception as exc:  # Lobste.rs being down must not hold up the article queue
+        log.warning("Lobste.rs front page: %s", exc)
+        return []
+    known = {row[0] for row in db.execute("SELECT id FROM lobsters")}
+    # Text-only posts have no url; the plugin shows the post itself.
+    return [("lobsters", s["short_id"], s["title"], s["url"])
+            for s in stories if s.get("url") and s["short_id"] not in known]
+
+
+def new_articles(db: sqlite3.Connection) -> list:
+    """(table, key, title, url) per queued article, most recently asked about first."""
+    rows = db.execute(
+        "SELECT url, title FROM articles WHERE summary IS NULL AND tries < ? AND asked_at > ? "
+        "ORDER BY asked_at DESC LIMIT ?", (MAX_TRIES, int(time.time()) - QUEUE_HOURS * 3600, MAX_QUEUED))
+    return [("articles", url, title, url) for url, title in rows]
+
+
+def save(db: sqlite3.Connection, table: str, key: str, summary: str) -> None:
+    now = int(time.time())
+    if table == "lobsters":
+        db.execute("INSERT OR REPLACE INTO lobsters VALUES (?, ?, ?, ?)", (key, summary, MODEL, now))
+    else:
+        db.execute("UPDATE articles SET summary = ?, model = ?, fetched_at = ? WHERE url = ?",
+                   (summary, MODEL, now, key))
+
+
+def summarise_new(db: sqlite3.Connection, new: list) -> dict:
+    result = {"new": len(new), "summarised": 0, "failed": 0}
+    ours = False  # we loaded the model, so we unload it
+
+    def failed(table: str, key: str, why: str) -> None:
+        result["failed"] += 1
+        log.warning("id=%s %s", key, why)
+        if table == "articles":
+            db.execute("UPDATE articles SET tries = tries + 1 WHERE url = ?", (key,))
+
+    try:
+        for table, key, title, url in new:
+            started = time.monotonic()
+            try:
+                text = article_text(url)
+            except Exception as exc:  # one bad page must not stop the rest
+                failed(table, key, f"article: {exc}")
+                continue
+            try:
+                # m5 holds one model at a time and a person may be using it, so
+                # look before every story. Another model loaded: leave it alone.
+                # Ours already loaded by someone: share it and don't unload it.
+                loaded = [m["model"] for m in ollama("ps")["models"]]
+                if loaded and MODEL not in loaded:
+                    log.info("m5 is busy with %s, ending the run", loaded[0])
+                    result["skipped"] = "m5 is busy with another model"
+                    break
+                ours = ours or not loaded
+                # 2m: long enough to reach the next story, short enough that a
+                # crash here doesn't leave 33 GB loaded on the desk.
+                summary = summarise(title, text, "2m" if ours else None)
+            except OSError as exc:  # m5 went away: the rest would only time out too
+                log.warning("m5 is not answering, ending the run: %s", exc)
+                result["skipped"] = "m5 is not answering"
+                break
+            except ValueError as exc:
+                failed(table, key, f"reply: {exc}")
+                continue
+            save(db, table, key, summary)
+            result["summarised"] += 1
+            log.info("id=%s words=%d elapsed=%.1fs", key, len(summary.split()), time.monotonic() - started)
+    finally:
+        if ours:
+            try:
+                ollama("generate", {"model": MODEL, "keep_alive": 0})  # unload
+            except OSError as exc:
+                log.warning("could not unload the model: %s", exc)
+    return result
 
 
 # ── HTTP ──────────────────────────────────────────────────────────────────────
@@ -224,6 +270,34 @@ async def handle_get(request: web.Request) -> web.Response:
     return web.json_response({r[0]: {"summary": r[1], "model": r[2], "fetched_at": r[3]} for r in rows})
 
 
+async def handle_articles(request: web.Request) -> web.Response:
+    # SECURITY: anything on the tailnet may queue a URL. What that can reach is
+    # limited where it is fetched (check_public). Insisting on JSON keeps web pages
+    # out: a browser won't send that type to another site without a CORS preflight,
+    # which this server doesn't answer.
+    if request.content_type != "application/json":
+        raise web.HTTPUnsupportedMediaType(text="send application/json\n")
+    try:
+        wanted = {a["url"]: a["title"][:300] for a in (await request.json())["articles"]}
+        if not 1 <= len(wanted) <= MAX_ARTICLES or not all(
+                re.match(r"https?://", url) and len(url) <= 2000 for url in wanted):
+            raise ValueError
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text=f"articles: 1-{MAX_ARTICLES} objects with an http(s) url and a title\n")
+    now = int(time.time())
+    db = connect()
+    try:
+        db.executemany("INSERT INTO articles (url, title, asked_at) VALUES (?, ?, ?) "
+                       "ON CONFLICT (url) DO UPDATE SET asked_at = excluded.asked_at",
+                       [(url, title, now) for url, title in wanted.items()])
+        rows = db.execute(
+            "SELECT url, summary, model, fetched_at FROM articles WHERE summary IS NOT NULL "
+            f"AND url IN ({','.join('?' * len(wanted))})", list(wanted)).fetchall()
+    finally:
+        db.close()
+    return web.json_response({r[0]: {"summary": r[1], "model": r[2], "fetched_at": r[3]} for r in rows})
+
+
 async def handle_refresh(request: web.Request) -> web.Response:
     # SECURITY: only the timer on this host may start model runs on m5; the port
     # itself is open to the whole tailnet.
@@ -239,4 +313,5 @@ async def handle_refresh(request: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app[REFRESH_LOCK] = asyncio.Lock()
     app.router.add_get("/lobsters", handle_get)
+    app.router.add_post("/articles", handle_articles)
     app.router.add_post("/lobsters/refresh", handle_refresh)
