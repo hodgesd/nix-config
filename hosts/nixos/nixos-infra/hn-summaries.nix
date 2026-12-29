@@ -23,11 +23,11 @@
 # State to delete afterwards: /var/lib/private/hn-summaries. Then revoke the
 # key at OpenRouter and drop the sops entry.
 #
-# Lobste.rs: the same service also serves article summaries (hn-summaries/
-# lobsters.py), written by the local model on m5 on the timer below, so they
-# cost nothing. Disable just that: remove the hn-summaries-lobsters service
-# and timer. Summaries already stored are still served; new stories fall back
-# to each article's own description.
+# Articles: the same service also serves article summaries for Lobste.rs and
+# the plugin's news sections (hn-summaries/lobsters.py), written by the local
+# model on m5 on the timer below, so they cost nothing. Disable just that:
+# remove the hn-summaries-lobsters service and timer. Summaries already stored
+# are still served; new stories fall back to each article's own description.
 {
   config,
   lib,
@@ -59,13 +59,13 @@
   warmEvery = "*:0/30"; # OnCalendar for the front-page warmer
   warmTop = 15; # Algolia front_page hits per warm run (the plugin shows 15)
 
-  # Lobste.rs summaries. The full MagicDNS name, or Ollama answers 403. Qwen4
+  # Article summaries. The full MagicDNS name, or Ollama answers 403. Qwen4
   # beat Qwen3.8 27B on all five articles of the 2026-12-26 trial, in about
   # half the time (docs/HN-SUMMARIES.md).
   lobstersOllamaUrl = "http://m5.jaguar-duckbill.ts.net:11434";
   lobstersModel = "qwen4:35b-a3b-nvfp4";
   # Four batches a day, not every refresh: each run loads 33 GB on the machine
-  # someone works at, for a minute or two.
+  # someone works at, for a few minutes.
   lobstersEvery = "*-*-* 05,11,16,21:20:00";
 
   pyEnv = pkgs.python3.withPackages (ps: [ps.aiohttp ps.beautifulsoup4 ps.trafilatura]);
@@ -174,7 +174,7 @@ in {
   # and the next run picks the stories up. No Persistent: a missed run is not
   # worth loading m5 for at boot.
   systemd.services.hn-summaries-lobsters = {
-    description = "Summarise new Lobste.rs front-page articles on m5";
+    description = "Summarise new Lobste.rs and news articles on m5";
     after = ["network-online.target" "hn-summaries.service"];
     wants = ["network-online.target"];
     requires = ["hn-summaries.service"];

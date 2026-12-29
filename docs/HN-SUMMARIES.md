@@ -42,7 +42,8 @@ PY
 
 ## API
 
-Tailnet-only, plain HTTP, read-only: nothing here mutates configuration.
+Tailnet-only, plain HTTP. Nothing here mutates configuration; the most a client
+can do is queue a public web page for summarising.
 
 | Request | Answer |
 |---|---|
@@ -50,7 +51,8 @@ Tailnet-only, plain HTTP, read-only: nothing here mutates configuration.
 | `GET /hn?ids=1,2,3&llm=1` | `{"<id>": {"summary", "source", "model", "fetched_at"}}`, missing ids omitted. `source` is `cache` (SQLite hit), `companion` or `llm`. At most 50 ids, digits only; else 400. |
 | `GET /hn?ids=…&llm=0` | Same, but never spends: SQLite and HN Companion only. The topic sections use this. |
 | `GET /lobsters?ids=12fja2,h30ad1` | `{"<id>": {"summary", "model", "fetched_at"}}` for Lobste.rs short ids, missing ids omitted. SQLite only, so it never waits for a model. |
-| `POST /lobsters/refresh` | Loopback only: runs the Lobste.rs batch below. |
+| `POST /articles` with `{"articles": [{"url", "title"}]}` | `{"<url>": {"summary", "model", "fetched_at"}}` for at most 50 article URLs. URLs without a summary are omitted and queued for the next batch. SQLite only, so it never waits for a model. |
+| `POST /lobsters/refresh` | Loopback only: runs the article batch below. |
 
 Base URL from a Mac: `http://nixos-infra-1:8090` (the VM's MagicDNS name is
 `nixos-infra-1`; bare `nixos-infra` does not resolve).
@@ -119,6 +121,23 @@ guessed an author's name from a URL); open the article before relying on one.
 ssh root@100.98.163.36 systemctl start hn-summaries-lobsters      # run a batch now
 ssh root@100.98.163.36 journalctl -u hn-summaries -g 'id=|m5' -n 30
 ```
+
+## News article summaries (added 2026-12-29)
+
+The same batch then does the plugin's news sections: STL PR, Illinois, Local &
+Agentic AI, Homelab/NixOS, EV / Solar, Fitness 50+ and Business Aviation. The
+service doesn't know those feeds. The plugin posts the URLs in its menu to
+`/articles`, and any without a summary wait in the `articles` table for the
+next batch, so adding a section to the plugin needs no deploy here. A new story
+shows its feed description until then.
+
+- A story is dropped from the queue once no Mac has asked about it for 24 hours,
+  or after 4 failed tries (NBAA answers scripts with a 403).
+- At most 100 queued stories a run. Trialled 2026-12-29 on eight articles:
+  3-10 s each, 123-162 words.
+- Left out on purpose: STLToday (the article body is scrambled for
+  non-subscribers), BND (blocks scripts), Techmeme (9 of 14 links unreadable),
+  NBA (short-lived wire items), and Local Hoops (Google News redirect links).
 
 ## Verify
 
