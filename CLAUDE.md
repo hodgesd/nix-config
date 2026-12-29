@@ -141,7 +141,8 @@ sidecar, alerts to ntfy topic `gatus`) plus an off-site dead-man for the VM
 itself (`healthchecks.nix` → healthchecks.io). Monitors are Nix, not UI
 state; see `docs/GATUS-EVAL.md`.
 
-On darwin the container runtime is OrbStack (a cask), not driven by nix.
+On workstation Macs the container runtime is OrbStack (a cask), not driven by
+nix. The mini has none.
 
 ## Common Modifications
 
@@ -234,7 +235,7 @@ byte-for-byte as generated on the VM — don't format it.
   stale brew and every activation began failing in `api/cask.rb`.
 - `brew bundle` runs with `upgrade = false` (since 2026-08-19): rebuilds
   only converge to the config and never upgrade installed packages, so an
-  activation can't take OrbStack (and the mini's containers) down
+  activation can't take OrbStack (and its containers) down
   mid-switch. Upgrades are a deliberate separate step:
   `brew upgrade && mas upgrade`.
 - Home Manager configs live in `home/` and are Linux-portable — anything
