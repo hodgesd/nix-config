@@ -398,11 +398,11 @@
     "swiftbar_plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1798561046,
-        "narHash": "sha256-RqIJLkZZHUl6tnTvXXCO3He/cAgSQ4ZWCdpU4PLswWI=",
+        "lastModified": 1798562034,
+        "narHash": "sha256-PV7cH2AR1veBSadfulP5ISbJcHhXvyZKK7sB7jKchxU=",
         "owner": "hodgesd",
         "repo": "swiftbar_plugins",
-        "rev": "60cfda6cc42759ba57f72ba1aa271a3b78c14a31",
+        "rev": "3d02395ea22b6616053e2aae96075ff30560ec5f",
         "type": "github"
       },
       "original": {
