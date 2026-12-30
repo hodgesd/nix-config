@@ -35,6 +35,7 @@ import urllib.request
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -105,6 +106,16 @@ def post_json(url: str, body: bytes, headers: dict[str, str], timeout: float) ->
         return response.read()
 
 
+def turn_prompt() -> str:
+    """STYLE plus today's date (the VM's local time).
+
+    Hermes only puts a session's start date in its prompt, and this session
+    never ends, so without this "today" is the day it was created. Date only,
+    no clock time: the prompt then changes once a day, which keeps it cacheable.
+    """
+    return f"Today is {datetime.now():%A, %B %d, %Y}. {STYLE}"
+
+
 def ask_hermes(text: str) -> str:
     """One turn of the persistent Tell Hermes session; returns the raw answer.
 
@@ -116,7 +127,7 @@ def ask_hermes(text: str) -> str:
             "model": "hermes-agent",
             "stream": False,
             "messages": [
-                {"role": "system", "content": STYLE},
+                {"role": "system", "content": turn_prompt()},
                 {"role": "user", "content": text},
             ],
         }
