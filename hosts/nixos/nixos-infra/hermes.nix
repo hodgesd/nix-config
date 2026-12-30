@@ -313,7 +313,13 @@ in {
     # into the dotenv, which hermes loads after Python starts — too late
     # for timezone initialization. --env reaches PID 1 before anything
     # runs, so "30 5 * * *" means 05:30 Chicago, DST included.
-    container.extraOptions = ["--env" "TZ=America/Chicago"];
+    #
+    # --dns: without it Docker copies the host's /etc/resolv.conf once, when
+    # the container starts. On the 2026-12-25 boot the network came up eight
+    # minutes late, so Hermes kept an empty copy and could not resolve
+    # OpenRouter for five days. 100.100.100.100 is Tailscale's MagicDNS, the
+    # resolver the host itself uses; hermes-egress.nix already allows port 53.
+    container.extraOptions = ["--env" "TZ=America/Chicago" "--dns" "100.100.100.100"];
 
     # Agent policy (hermes-policy.md): tiers, injection rules, escalation.
     # Delivered as workspace AGENTS.md because that's the file the gateway
