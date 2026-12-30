@@ -153,7 +153,8 @@ five read-only tools, View-Only account, pinned console cert; see
 `phase-2.md`), **vault** (Phase 1, mini-hosted bridge at `mini:8321`,
 five jailed tools, bearer via `${VAULT_MCP_TOKEN}` dotenv expansion; see
 `phase-1.md`), and **apple** (Phase 4, mini `mini:8322` — calendar
-read-only, reminder writes Inbox-only, #hermes-marked; see
+read-only except the "Derrick" calendar, reminder writes by unique
+title or id, no delete; see
 `phase-4.md` incl. the TCC runbook), and **fastmail** (Phase 3a,
 VM-local `127.0.0.1:9102` — read-only at token AND code layer,
 metadata-first tool shape; see `phase-3a.md`). The 05:30 cron job is

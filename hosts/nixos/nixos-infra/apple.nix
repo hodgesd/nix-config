@@ -4,8 +4,10 @@
 # behind tailscale serve :8322; reachability is the second mini hole in
 # hermes-egress.nix. Calendar writes are the "Derrick" calendar only
 # (create; edit without attendees/recurrence; no delete — 2026-11-07);
-# reminder writes are Inbox-only, #hermes-marked — all enforced in the
-# server, mirrored here as defense-in-depth. Token handling identical to
+# reminders: create in any existing list (priority, repeat), move/snooze/
+# complete any one reminder by unique title or id, no delete
+# (2026-12-30) — all enforced in the server; this allowlist is
+# defense-in-depth. Token handling identical to
 # vault.nix: ''${APPLE_MCP_TOKEN} placeholder, expanded from the
 # hermes-env dotenv at connect time, never in the store.
 #
@@ -25,7 +27,7 @@
       "create_reminder"
       "move_reminder"
       "snooze_reminder"
-      "complete_reminder"
+      "complete_reminders"
     ];
   };
 }
