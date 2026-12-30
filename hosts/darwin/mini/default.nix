@@ -59,9 +59,10 @@ in {
     };
   };
 
-  # Phase 4: the Apple bridge (apple-mcp/server.py) — Reminders writes
-  # staged to the "Hermes Review" list only, Calendar read-only in v1.
-  # Reads via icalBuddy (brew; EventKit), writes via /usr/bin/osascript.
+  # Phase 4: the Apple bridge (apple-mcp/server.py) — Reminders and the
+  # "Derrick" calendar; the tool scopes are in that file's header.
+  # Reminders via EventKit (reminders.js); calendar reads via icalBuddy
+  # (brew), calendar writes via AppleScript.
   # WHY the start script runs under Apple's /bin/bash: TCC charges this
   # agent's Calendar/Reminders access to the start script's interpreter,
   # not to icalBuddy. Under Nix bash the grant was tied to a store path,
@@ -86,6 +87,7 @@ in {
       set -eu
       APPLE_MCP_TOKEN=$(cat ${lib.escapeShellArg config.sops.secrets.apple-mcp-token.path})
       export APPLE_MCP_TOKEN
+      export REMINDERS_JS=${./apple-mcp/reminders.js}
       exec python3 ${./apple-mcp/server.py} 9103
     '');
   };

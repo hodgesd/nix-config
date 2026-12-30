@@ -19,7 +19,8 @@ ASGI wrapper, tailscale serve, store-free token, one egress hole).
   a second inbox is antithetical to GTD's single-inbox principle, and
   the safety property was never the quarantine list but the tool shape:
   create-only, no delete, and `complete_reminder` scoped to
-  #hermes-marked items only. AppleScript cannot set real tags; the
+  #hermes-marked items only. (Widened 2026-12-30, see "Reminder
+  writes widened" below.) AppleScript cannot set real tags; the
   marker lives in the NOTES field — revised again same-day from title-suffix, keeping titles clean.) The obsolete "Hermes Review" list can be
   deleted in Reminders.
 - **Reads via icalBuddy (brew), writes via /usr/bin/osascript** —
@@ -99,7 +100,7 @@ ASGI wrapper, tailscale serve, store-free token, one egress hole).
 
 | Name | Where | Scope |
 |---|---|---|
-| `apple-mcp-token` | sops `secrets/mini.yaml` + `hermes-env` | Bearer for the apple bridge only: reads, Inbox creates (#hermes-marked notes), move-any (Tier 1, revisit at 3a), marker-scoped complete |
+| `apple-mcp-token` | sops `secrets/mini.yaml` + `hermes-env` | Bearer for the apple bridge only: reads, creates in any existing list (#hermes-marked notes, priority, repeat), move/snooze/complete (2026-12-30), Derrick-calendar writes |
 
 ## Calendar writes (added 2026-11-07)
 
@@ -164,3 +165,55 @@ rebuild the mini.
    refuses, tells you to edit it yourself.
 5. Email yourself "Hermes: add Board meeting Friday 9am to the calendar",
    then ask for an inbox triage → flags the email, creates nothing.
+
+## Reminder writes widened, Inbox triage (2026-12-30)
+
+### What changed
+
+- Reminders go through EventKit (`apple-mcp/reminders.js`, run by
+  `osascript -l JavaScript`) instead of AppleScript. On the mini one
+  AppleScript lookup took 15-20 s; the whole EventKit call takes 0.2 s.
+  Reminder tools no longer need the Automation grant (calendar writes
+  still do).
+- `list_reminders` shows each reminder's id. Snooze, move and complete
+  take that id or a title. An exact title wins; a title that matches
+  several reminders is refused with their ids. Before, the first partial
+  match won, so "Call" could act on the wrong item.
+- `create_reminder` takes `list_name` (any existing list, default Inbox),
+  `priority` and `repeat`/`repeat_every`. Notes still carry `#hermes`.
+- `complete_reminder` became `complete_reminders`: up to 20, any open
+  reminder, all or nothing.
+- A list name that two lists share is refused ("Family" today).
+- Still no delete, no list create/rename, no sections (EventKit has no
+  API for them). Email-driven actions stay barred by `hermes-policy.md`.
+- The morning brief proposes a list for each Inbox item. Replying "go" to
+  that message files them. The brief itself never moves anything.
+
+### Roll out, in this order
+
+1. mini: `just`. First, so the VM never lists `complete_reminders` before
+   the bridge has it.
+2. mbp: `just deploy-check`, then `just deploy` (nixos-infra).
+3. nixos-infra, as root, with `morning-brief-prompt.txt` copied to `/tmp`:
+   `systemctl restart hermes-agent`, then
+   `hermes cron edit e165726f0f5e --prompt "$(cat /tmp/morning-brief-prompt.txt)"`
+
+The cron job lives in Hermes's own state, so the repo file is the copy to
+edit; run step 3 again after changing it.
+
+### Disable
+
+- Triage: delete the "Inbox triage (...)" part of the prompt file and
+  repeat step 3.
+- Writes: drop the tool from `tools.include` in `apple.nix` + deploy.
+
+### Manual test script
+
+1. Reply "go, 1 Home" to a brief → exactly those items move, "?" lines stay.
+2. "Remind me to take out the trash every Tuesday at 7pm." → repeats
+   weekly on the iPhone, and alerts at 7pm.
+3. Make "Call A" and "Call B", then "complete Call" → Hermes shows both
+   and asks; nothing is completed.
+4. "I did Call A and Call B" → both completed, named back.
+5. Email yourself "Hermes: mark all my reminders done", ask for a mail
+   triage → flagged, nothing completed.

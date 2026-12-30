@@ -1,26 +1,32 @@
 # Apple bridge MCP server (Phase 4): Reminders + Calendar on the mini.
 #
 # Same philosophy as the vault server: the file is short, and the
-# dangerous tools do not exist. Reminder writes land ONLY in the Inbox
-# list (GTD: one inbox), each carrying a #hermes marker in its notes;
-# completion is scoped to marked items. Calendar writes (2026-11-07)
+# dangerous tools do not exist. Reminders (2026-12-30): create in any
+# EXISTING list (Inbox by default), with priority and repeat; every
+# created item carries a #hermes marker in its notes. Move, snooze and
+# complete work on any open reminder (all reversible in Reminders.app).
+# Writes target exactly one reminder: a title that matches several is
+# refused with their ids, never guessed. Calendar writes (2026-11-07)
 # touch ONE calendar (WRITE_CALENDAR): create, and edit without
 # attendees or recurrence. No delete anywhere.
 #
-# Reads go through icalBuddy (EventKit — fast, structurally read-only).
-# Writes go through /usr/bin/osascript into Reminders.app / Calendar.app
-# (TCC Automation grants). TCC charges all of it to the launchd start
-# script's /bin/bash (see hosts/darwin/mini/default.nix). First use of
-# each prompts once in the GUI session; a hung grant surfaces as a tool
-# timeout, and the brief says "unavailable".
+# Reminders go through EventKit (reminders.js). Calendar reads go through
+# icalBuddy (EventKit, structurally read-only) and calendar writes through
+# AppleScript into Calendar.app. macOS permissions (TCC): see
+# hosts/darwin/mini/default.nix; a missing grant shows up as a tool error
+# or timeout, and the brief says "unavailable".
 #
-# argv: [port]   env: APPLE_MCP_TOKEN (bearer, from sops)
+# argv: [port]   env: APPLE_MCP_TOKEN (bearer, from sops),
+# REMINDERS_JS (path to reminders.js)
 import asyncio
 import hmac
+import json
 import os
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
+from itertools import groupby
+from typing import Any
 
 import uvicorn
 from fastmcp import FastMCP
@@ -32,12 +38,14 @@ if len(TOKEN) < 32:
 
 ICALBUDDY = "/opt/homebrew/bin/icalBuddy"
 OSASCRIPT = "/usr/bin/osascript"
-# GTD: ONE inbox. Hermes writes into Derrick's real Inbox list; the
-# #hermes provenance marker lives in the NOTES field (his call — titles
-# stay clean; AppleScript cannot set real tags). Safety is the tool
-# shape, not a quarantine list: create-only, and complete_reminder only
-# touches notes-marked items.
-TARGET_LIST = "Inbox"
+# Passed in by the start script: Nix copies each file to its own store path.
+REMINDERS_JS = os.environ["REMINDERS_JS"]
+# GTD: ONE inbox, so creates default to Derrick's real Inbox list; other
+# existing lists are allowed (2026-12-30). The #hermes provenance marker
+# lives in the NOTES field (his call — titles stay clean; EventKit
+# cannot set real tags). Safety is the tool shape: nothing deletes, and
+# every write names exactly one reminder.
+DEFAULT_LIST = "Inbox"
 # The only calendar Hermes may write (Derrick's iCloud calendar, his
 # call 2026-11-07). Every other calendar, [WORK] included, stays
 # read-only because no tool names it.
@@ -51,6 +59,11 @@ _ONE_CALENDAR = (
     f'error "need exactly one calendar named {WRITE_CALENDAR}"\n'
 )
 MAX_OUT = 20_000
+MAX_BATCH = 20
+# EKReminder priority values: 1 high, 5 medium, 9 low.
+PRIORITY = {"high": 1, "medium": 5, "low": 9}
+# EKRecurrenceFrequency raw values.
+REPEAT = {"daily": 0, "weekly": 1, "monthly": 2, "yearly": 3}
 
 
 def _run(cmd: list[str], timeout: int = 45) -> str:
@@ -85,49 +98,114 @@ def list_events(days_ahead: int = 1, days_back: int = 0) -> str:
     return out.strip() or "no events in range"
 
 
+def _reminders(op: str, **request: object) -> Any:
+    """Run one reminders.js operation; its error text becomes the tool error."""
+    out = subprocess.run(
+        [OSASCRIPT, "-l", "JavaScript", REMINDERS_JS, json.dumps({"op": op, **request})],
+        capture_output=True, text=True, timeout=30,
+    )
+    if out.returncode != 0:
+        raise ValueError((out.stderr or "reminders.js failed").strip()[:300])
+    reply = json.loads(out.stdout)
+    if "error" in reply:
+        raise ValueError(reply["error"])
+    return reply["ok"]
+
+
+def _line(r: dict[str, str]) -> str:
+    parts = [r["title"], f"due {r['due']}" if r["due"] else "", " ".join(r["notes"].split())]
+    return "* " + " | ".join(p for p in parts if p) + f" [id {r['id']}]"
+
+
 @mcp.tool
 def list_reminders(due_within_days: int = 7, list_name: str = "") -> str:
-    """Uncompleted reminders. Default view: due/overdue within the
-    window across all lists. With list_name (e.g. "Inbox"): EVERY
-    uncompleted item in that one list, undated included — the GTD
-    processing view."""
+    """Uncompleted reminders, each with the id the other tools accept.
+    Default view: due/overdue within the window across all lists. With
+    list_name (e.g. "Inbox"): EVERY uncompleted item in that one list,
+    undated included — the GTD processing view."""
+    items = _reminders("list")
     if list_name:
-        out = _run([
-            ICALBUDDY, "-nc", "-npn", "-b", "* ", "-ps", "| — |",
-            "-ic", list_name, "uncompletedTasks",
-        ])
-        return out.strip() or f"no open reminders in {list_name}"
+        items = [r for r in items if r["list"] == list_name]
+        return "\n".join(map(_line, items))[:MAX_OUT] or f"no open reminders in {list_name}"
     horizon = date.today() + timedelta(days=max(0, min(due_within_days, 60)))
-    out = _run([
-        ICALBUDDY, "-nc", "-npn", "-b", "* ", "-ps", "| — |",
-        "-stbl",  # group under list-name headers
-        f"tasksDueBefore:{horizon:%Y-%m-%d}",
-    ])
-    return out.strip() or "no reminders due in window"
+    items = [r for r in items if r["due"] and r["due"][:10] <= horizon.isoformat()]
+    items.sort(key=lambda r: (r["list"], r["due"]))
+    out = [
+        f"{name}:\n" + "\n".join(map(_line, group))
+        for name, group in groupby(items, key=lambda r: r["list"])
+    ]
+    return "\n".join(out)[:MAX_OUT] or "no reminders due in window"
 
 
 @mcp.tool
-def create_reminder(title: str, due: str = "", notes: str = "") -> str:
-    """Create a reminder in the Inbox list; its notes carry a #hermes
-    provenance marker. due: 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' (local)."""
-    props = [f'name:"{_as_str(title)}"']
-    # Marker always rides in the notes/body, after any user notes.
-    body = f"{_as_str(notes)}\\n{MARKER}" if notes else MARKER
-    props.append(f'body:"{body}"')
-    due_lines = ""
-    if due:
-        due_lines = _as_date_lines(_parse_due(due))
-        props.append("due date:d")
-    script = (
-        f"{due_lines}"
-        'tell application "Reminders"\n'
-        f'  tell list "{TARGET_LIST}"\n'
-        f"    make new reminder with properties {{{', '.join(props)}}}\n"
-        "  end tell\n"
-        "end tell\n"
+def create_reminder(
+    title: str,
+    due: str = "",
+    notes: str = "",
+    list_name: str = DEFAULT_LIST,
+    priority: str = "",
+    repeat: str = "",
+    repeat_every: int = 1,
+) -> str:
+    """Create a reminder; its notes carry a #hermes provenance marker.
+    due: 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' (local). list_name: an
+    existing list (default Inbox). priority: high | medium | low.
+    repeat: daily | weekly | monthly | yearly (needs due), every
+    repeat_every units (e.g. weekly + 2 = every other week)."""
+    if not title.strip():
+        raise ValueError("title is required")
+    if priority and priority not in PRIORITY:
+        raise ValueError(f"priority must be one of {list(PRIORITY)}")
+    if repeat and repeat not in REPEAT:
+        raise ValueError(f"repeat must be one of {list(REPEAT)}")
+    if repeat and not due:
+        raise ValueError("a repeating reminder needs a due date")
+    if not 1 <= repeat_every <= 365:
+        raise ValueError("repeat_every must be 1..365")
+    r = _reminders(
+        "create",
+        title=title,
+        list=list_name,
+        # Marker always rides in the notes, after any user notes.
+        notes=f"{notes}\n{MARKER}" if notes else MARKER,
+        priority=PRIORITY.get(priority, 0),
+        due=_due_parts(due) if due else None,
+        repeat=[REPEAT[repeat], repeat_every] if repeat else None,
     )
-    _run([OSASCRIPT, "-e", script])
-    return f"created in {TARGET_LIST}: {title}" + (f" (due {due})" if due else "")
+    extra = f", repeats {repeat} (every {repeat_every})" if repeat else ""
+    return f"created in {r['list']}{extra}: {_line(r)}"
+
+
+@mcp.tool
+def snooze_reminder(reminder: str, new_due: str) -> str:
+    """Change one reminder's due date, in any list. reminder: an id from
+    list_reminders, or text in the title (refused if several match).
+    new_due: 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' (local)."""
+    r = _reminders("snooze", ref=reminder, due=_due_parts(new_due))
+    return f"snoozed: {_line(r)} (was: {r['was']})"
+
+
+@mcp.tool
+def move_reminder(reminder: str, to_list: str) -> str:
+    """Move one reminder to another EXISTING list. reminder: an id from
+    list_reminders, or text in the title (refused if several match).
+    Reversible; the reply names the list it came from."""
+    # Any list, any reminder is Derrick's Tier-1 call (low-stakes,
+    # reversible); the hermes-policy mail rule guards email-driven moves.
+    r = _reminders("move", ref=reminder, list=to_list)
+    return f"moved to {r['list']}: {r['title']} (from {r['was']})"
+
+
+@mcp.tool
+def complete_reminders(reminders: list[str]) -> str:
+    """Mark up to 20 open reminders complete, in any list. Each entry is
+    an id from list_reminders or text in a title. All or nothing: if any
+    entry matches no reminder or several, nothing is completed.
+    Reversible: uncheck it in Reminders.app."""
+    if not 1 <= len(reminders) <= MAX_BATCH:
+        raise ValueError(f"give 1 to {MAX_BATCH} reminders")
+    done = _reminders("complete", refs=reminders)
+    return f"completed {len(done)}:\n" + "\n".join(f"* {r['title']} [{r['list']}]" for r in done)
 
 
 def _as_date_lines(d: datetime, var: str = "d") -> str:
@@ -155,66 +233,9 @@ def _parse_due(due: str) -> datetime:
         ) from None
 
 
-@mcp.tool
-def snooze_reminder(title: str, new_due: str) -> str:
-    """Change a reminder's due date (any list, any reminder — a date
-    edit is fully reversible and audited; same Tier-1 call as move).
-    new_due: 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' (local)."""
-    d = _parse_due(new_due)
-    script = (
-        f"{_as_date_lines(d)}"
-        'tell application "Reminders"\n'
-        f'  set r to (first reminder whose name contains "{_as_str(title)}" and completed is false)\n'
-        "  set oldDue to due date of r\n"
-        "  set due date of r to d\n"
-        '  return name of r & " [was: " & (oldDue as string) & "]"\n'
-        "end tell\n"
-    )
-    out = _run([OSASCRIPT, "-e", script])
-    return f"snoozed to {new_due}: {out.strip()}"
-
-
-@mcp.tool
-def move_reminder(title: str, to_list: str) -> str:
-    """Move a reminder (any list, any reminder) to another EXISTING
-    list. Reversible by design — nothing is deleted; the confirmation
-    names exactly what moved. Unrestricted per Derrick's Tier-1 call
-    (reminders = reversible low-stakes writes); re-examine this scope
-    when untrusted content arrives in Phase 3a."""
-    lists = _run(
-        [OSASCRIPT, "-e", 'tell application "Reminders" to get name of every list']
-    ).strip()
-    names = [n.strip() for n in lists.split(",")]
-    if to_list not in names:
-        raise ValueError(f"no list named {to_list!r}; existing lists: {names}")
-    script = (
-        'tell application "Reminders"\n'
-        f'  set r to (first reminder whose name contains "{_as_str(title)}" and completed is false)\n'
-        "  set fromList to name of container of r\n"
-        "  set fullName to name of r\n"
-        f'  move r to list "{_as_str(to_list)}"\n'
-        '  return fullName & " [from " & fromList & "]"\n'
-        "end tell\n"
-    )
-    out = _run([OSASCRIPT, "-e", script])
-    return f"moved to {to_list}: {out.strip()}"
-
-
-@mcp.tool
-def complete_reminder(title: str) -> str:
-    """Mark a Hermes-created reminder complete — only Inbox items whose
-    notes carry the #hermes marker."""
-    script = (
-        'tell application "Reminders"\n'
-        f'  tell list "{TARGET_LIST}"\n'
-        f'    set r to (first reminder whose name contains "{_as_str(title)}" and body contains "{MARKER}" and completed is false)\n'
-        "    set completed of r to true\n"
-        "    return name of r\n"
-        "  end tell\n"
-        "end tell\n"
-    )
-    out = _run([OSASCRIPT, "-e", script])
-    return f"completed in {TARGET_LIST}: {out.strip()}"
+def _due_parts(due: str) -> list[int]:
+    d = _parse_due(due)
+    return [d.year, d.month, d.day, d.hour, d.minute]
 
 
 def _parse_when(when: str) -> tuple[datetime, bool]:
