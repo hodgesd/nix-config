@@ -44,6 +44,12 @@
     # `tailscale serve --https=8323`. Replaces the in-container
     # faster-whisper; see hosts/darwin/mini/whisper-stt.nix.
     "-d 100.122.244.86 -p tcp --dport 8323 -j ACCEPT"
+    # m5's Ollama (`providers.m5` in hermes.nix). SECURITY: one host, one
+    # port. Ollama has no login, so anything running as hermes can use it;
+    # the rest of m5 and the tailnet stays rejected below. The rule is by IP,
+    # but base_url must stay the MagicDNS name: Ollama answers 403 to any
+    # other Host header.
+    "-d 100.78.43.42 -p tcp --dport 11434 -j ACCEPT"
     "-d 10.0.0.0/8 -j REJECT"
     "-d 172.16.0.0/12 -j REJECT"
     "-d 192.168.0.0/16 -j REJECT"
