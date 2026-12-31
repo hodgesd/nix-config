@@ -144,6 +144,39 @@ in {
       model.default = "anthropic/claude-sonnet-5.5";
       model.base_url = "https://openrouter.ai/api/v1";
 
+      # m5's local models: available, NOT the default. Nothing uses them until
+      # someone picks one (`/model`, `hermes chat --provider m5 -m <model>`, or
+      # `hermes cron edit <job-id> --provider m5 --model <model>`), so chat,
+      # voice and the brief stay on Sonnet. A session or job that does pick m5
+      # may use it for side calls (e.g. compression) too. Whether they are good
+      # enough is what the scoring sheet in docs/hermes/phase-local-model.md
+      # decides.
+      #
+      # A named provider, not a different model.base_url: the resolver ignores
+      # a base_url it doesn't trust and falls through to OpenRouter (the 2026-09
+      # bug above). SECURITY: that would send a request meant to stay home to
+      # the cloud. No key to declare: Ollama has no login; the tailnet bind and
+      # the one-port egress rule (hermes-egress.nix) are the access control.
+      #
+      # context_length must match OLLAMA_CONTEXT_LENGTH in
+      # hosts/darwin/m5/ollama.nix, so Hermes compresses a long chat before it
+      # outgrows what Ollama serves. Undeclared, Hermes assumed 131072 (seen
+      # 2026-12-30), twice the real window.
+      #
+      # Disable: first move anything off m5 (`/model reset` in those chats,
+      # `hermes cron edit <job-id> --unpin` for jobs), or it fails to resolve.
+      # Then remove `providers.m5` from /var/lib/hermes/.hermes/config.yaml on
+      # the VM (the activation merge keeps keys Nix no longer declares), delete
+      # this block and the m5 line in hermes-egress.nix, and deploy.
+      providers.m5 = {
+        base_url = "http://m5.jaguar-duckbill.ts.net:11434/v1";
+        api_mode = "chat_completions";
+        models = {
+          "qwen4:35b-a3b-nvfp4".context_length = 65536;
+          "qwen3.8:27b-mlx".context_length = 65536;
+        };
+      };
+
       # Effort `medium` (2026-11-11), down from the API default `high`:
       # Anthropic's starting point for multistep tool use on Sonnet 5.5,
       # and fewer, more consolidated tool calls per answer — a vault
