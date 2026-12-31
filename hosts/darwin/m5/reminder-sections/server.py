@@ -45,10 +45,13 @@ def remctl(*args: str) -> str:
     return r.stdout
 
 
-def find(uuid: str, list_name: str) -> dict[str, object] | None:
-    for item in json.loads(remctl("show", list_name, "--json")):
+def find(uuid: str, list_name: str, *command: str) -> dict[str, object] | None:
+    for item in json.loads(remctl(*command)):
+        # SECURITY: RemCTL also matches names loosely, and opens list groups,
+        # so check the list each reminder is really in.
         # The link is the only place this output carries the UUID.
-        if str(item.get("deepLink", "")).lower().endswith("/" + uuid.lower()):
+        link = str(item.get("deepLink", "")).lower()
+        if item.get("list") == list_name and link.endswith("/" + uuid.lower()):
             return item
     return None
 
@@ -60,16 +63,21 @@ def set_section(uuid: object, list_name: object, section: object) -> dict[str, s
         raise ValueError(f"sections are only for {', '.join(LISTS)}")
     if section not in SECTIONS:
         raise ValueError(f"section must be one of {', '.join(SECTIONS)}")
+    show = ("show", list_name, "--json")
     end = time.monotonic() + SYNC_WAIT
-    while (item := find(uuid, list_name)) is None:
+    while (item := find(uuid, list_name, *show)) is None:
+        # `show` leaves subtasks out; `export` has them, but no sections.
+        hidden = find(uuid, list_name, "export", "--list", list_name, "--format", "json")
+        if hidden and hidden.get("isSubtask"):
+            raise ValueError("it is a subtask; only its parent can be in a section")
         if time.monotonic() > end:
             raise ValueError(f"the m5 does not see it in {list_name} yet; try again in a minute")
         time.sleep(2)
     where = ["--no-section"] if section == "none" else ["--section", section]
     remctl("edit", str(int(item["id"])), "--private", *where, "--json")
-    now = find(uuid, list_name) or {}
-    if (now.get("section") or "none").lower() != section.lower():
-        raise ValueError("RemCTL reported success but the section did not change")
+    now = find(uuid, list_name, *show)
+    if now is None or str(now.get("section") or "none").lower() != section.lower():
+        raise ValueError("RemCTL reported success but the change could not be confirmed")
     return {"was": str(item.get("section") or "none")}
 
 

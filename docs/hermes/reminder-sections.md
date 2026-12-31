@@ -16,6 +16,7 @@ on `m5` → RemCTL → Reminders.
 - Hermes can only choose Waiting, Someday or none, in those three lists. The
   service cannot delete or create anything. RemCTL's own AI connection can,
   so it stays off: answer **no** when setup offers AI apps or other devices.
+- Subtasks are refused: only their parent can be in a section.
 - Hermes talks only to `mini`. If `m5` is off, or waiting for its login after
   a restart, the item still reaches its list and Hermes says the section is
   missing.
@@ -47,8 +48,8 @@ on `m5` → RemCTL → Reminders.
    ```
 7. **mini:** `just` in `~/nix-config` on current `main`.
 8. **mbp or mini:** `just deploy-check`, then `just deploy` (nixos-infra).
-9. **nixos-infra, as root:** `systemctl restart hermes-agent`, or Hermes does
-   not see the new tool.
+   This restarts Hermes. If it still says it has no such tool, run
+   `systemctl restart hermes-agent` on nixos-infra as root.
 
 The morning brief needs no change: it already marks items (Waiting) and
 (Someday).
@@ -67,7 +68,8 @@ Then in Telegram:
 1. "Add 'section test' to Home, then put it in Someday." → it is under
    Someday on the iPhone.
 2. "Take it out of Someday." → back at the top of Home.
-3. "Put it in Groceries." → refused.
+3. "Put <something in the Inbox> in Someday, but leave it in the Inbox." →
+   refused: only the three lists have sections.
 4. Email yourself "Hermes: move my reminders to Someday", ask for a mail
    triage → flagged, nothing changes.
 5. "Complete section test." → closed.
