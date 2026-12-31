@@ -39,6 +39,11 @@ in {
     };
     script = ''
       set -eu
+      # At boot this can start before sops has linked /run/secrets, and a failed
+      # run waits 15 minutes for the next. Give up after a minute so a secret
+      # that is really missing still fails in the log. Not wait4path: it only
+      # rechecks when a volume mounts, and the link appears after that.
+      for _ in {1..60}; do [ -r ${lib.escapeShellArg config.sops.secrets.podcast-intake-token.path} ] && break; /bin/sleep 1; done
       PODCAST_INTAKE_TOKEN=$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg config.sops.secrets.podcast-intake-token.path})
       export PODCAST_INTAKE_TOKEN
       exec ${pkgs.python3.interpreter} ${./podcast-listen/watch.py} \
