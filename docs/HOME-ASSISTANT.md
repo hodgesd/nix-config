@@ -129,33 +129,56 @@ Password* under the person's File Services credentials.
 
 Coordinator: a **ConBee II USB dongle** on `/dev/ttyACM0`
 (`/dev/serial/by-id/usb-dresden_elektronik_ingenieurtechnik_GmbH_ConBee_II_DE2292798-if00`),
-driven by ZHA with `radio_type: deconz`, channel 15. Two end devices, both
+driven by ZHA with `radio_type: deconz`, channel 15. Three end devices, all
 Third Reality 3RSP02028BZ smart plugs (power-monitoring), plus the
-coordinator: `Outlet_Kobalt` (Dining Room) and `Mac Mini Outlet` (Office).
-A third, `Outlet_Dell_R720U` (Basement, on a decommissioned Dell R720),
+coordinator: `Outlet_Kobalt` (Dining Room), `Mac Mini Outlet` (Office) and
+`Rack Plug` (Office, added 2026-12-31, see below).
+Another, `Outlet_Dell_R720U` (Basement, on a decommissioned Dell R720),
 had been off the mesh since 2026-02-21 and was removed from ZHA on
-2026-10-03. Both are on firmware `0x1001305c`; `0x10013065` is offered.
+2026-10-03. The first two are on firmware `0x1001305c`; `0x10013065` is
+offered.
 HA calls deCONZ "deprecated hardware with end-of-life firmware" and warns
-it degrades past ~15–20 devices; at two it is fine.
+it degrades past ~15–20 devices; at three it is fine.
 
 **`Outlet_Kobalt` has been off the mesh since 2025-12-01** (ZHA
 `last_seen`). It is still wanted: check it has power; if it does not
 rejoin, hold its button ~10 s and Settings → Devices & services → Zigbee →
 *Add device* (same IEEE, so it keeps its name and entities).
 
+**`Rack Plug` feeds the rack's PDU**: hp-mini (so nixos-infra and t3-code
+too), the M2 mini, the m5 and the PoE switch. Turning it off is a hard power
+cut for all of them, so it is set up as a power meter, not a switch:
+
+- **No off control in HA, on purpose.** `switch.third_reality_inc_3rsp02028bz_2`
+  and `number.third_reality_inc_3rsp02028bz_countdown_to_turn_off` are
+  disabled, so a stray tap or automation cannot drop the rack. The button on
+  the plug still works. To undo: Settings → Devices & services → Entities,
+  show disabled entities, enable them.
+- **Never power-cycle the rack from an agent on t3-code or nixos-infra.** Both
+  run on hp-mini, so the agent loses power before it can send "on".
+- **Power-on behavior is `On`**, so the rack comes back after an outage. Set
+  and read back in HA; not tested with a real power cut.
+- **Do not install its firmware update while the rack is running**, in case
+  the plug restarts and cuts the power.
+- **Baseline draw: about 35 W** (31–39 W, 0.4 A) just after boot on
+  2026-12-31, read from `sensor.third_reality_inc_3rsp02028bz_power_2`. The
+  energy total (`…_summation_delivered_2`) still read near zero then; check
+  that it counts before relying on it.
+
 The Yellow's **onboard Silicon Labs radio (`/dev/ttyAMA1`) is unused.**
 Migrating ZHA onto it (Settings → ZHA → *Migrate radio*, or backup/restore
-of the coordinator) is a worthwhile, modest follow-up — with three devices
-even a full re-pair of two plugs is a short job. Never run the multiprotocol
+of the coordinator) is a worthwhile, modest follow-up — with three plugs
+even a full re-pair is a short job. Never run the multiprotocol
 (Zigbee+Thread) firmware on it; that path is unstable and unsupported.
 
 Device firmware updates are OTAs to end devices — slow and
-mesh-dependent, one at a time, nothing else in flight. The two plugs
-are the same model, so the same OTA will come up for each. `Mac Mini
+mesh-dependent, one at a time, nothing else in flight. The plugs
+are the same model, so the same OTA may come up for each. `Mac Mini
 Outlet` powers a decommissioned machine, so its OTA is consequence-free;
-`Outlet_Kobalt` is the only plug with something live behind it — do that
-one last, once it is back on the mesh. A *coordinator* firmware update is
-a different animal: its own day, its own backup.
+`Outlet_Kobalt` has something live behind it, so do it after that, once it
+is back on the mesh. `Rack Plug` only with the rack shut down. A
+*coordinator* firmware update is a different animal: its own day, its own
+backup.
 
 ## Integrations and automations (as of 2026-10-03)
 
