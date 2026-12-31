@@ -1,4 +1,5 @@
-# Lets Hermes put a reminder in Waiting or Someday: a small service
+# Lets Hermes put a reminder in Waiting or Someday, and files the rest under
+# Next by itself every 10 minutes: a small service
 # (reminder-sections/server.py) that the mini's Apple bridge calls. Setup,
 # checks and removal: docs/hermes/reminder-sections.md.
 #

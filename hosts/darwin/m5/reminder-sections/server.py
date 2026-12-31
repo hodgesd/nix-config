@@ -6,7 +6,9 @@ macOS has no public way to set a reminder's section, so this runs RemCTL
     POST /section  {"id": "<reminder UUID>", "list": "Work", "section": "Someday"}
     -> {"ok": {"was": "Next Up"}}  or  {"error": "..."}
 
-section "none" takes the reminder out of its section. The UUID is the same on
+It also files next actions by itself: an open reminder in LISTS with no
+section goes to Next (see sweep). So section "none" means a next action, and
+new items need no section from anyone. The UUID is the same on
 every device signed in to the iCloud account; RemCTL's own numbers are not.
 
 WHY not RemCTL's own MCP server: that one can delete reminders and lists. This
@@ -33,6 +35,7 @@ UUID = re.compile(r"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")
 # bring that here. The mini waits longer than this plus one edit.
 SYNC_WAIT = 30
 MAX_BODY = 2000
+SWEEP_EVERY = 600
 
 lock = threading.Lock()  # one RemCTL write at a time
 
@@ -73,12 +76,49 @@ def set_section(uuid: object, list_name: object, section: object) -> dict[str, s
         if time.monotonic() > end:
             raise ValueError(f"the m5 does not see it in {list_name} yet; try again in a minute")
         time.sleep(2)
+    put(item, uuid, list_name, section)
+    return {"was": str(item.get("section") or "none")}
+
+
+def put(item: dict[str, object], uuid: str, list_name: str, section: str) -> None:
     where = ["--no-section"] if section == "none" else ["--section", section]
     remctl("edit", str(int(item["id"])), "--private", *where, "--json")
-    now = find(uuid, list_name, *show)
+    now = find(uuid, list_name, "show", list_name, "--json")
     if now is None or str(now.get("section") or "none").lower() != section.lower():
         raise ValueError("RemCTL reported success but the change could not be confirmed")
-    return {"was": str(item.get("section") or "none")}
+
+
+def sweep(seen: set[str]) -> set[str]:
+    """Move open reminders without a section to Next. `seen` is what the last
+    pass returned; `show` lists no completed reminders and no subtasks.
+
+    WHY only on the second pass: a reminder added to Someday on the phone can
+    get here before its section does, and Next would then overwrite Someday.
+    WHY one failure ends the list: RemCTL shows section data it cannot read as
+    "no section", so carrying on could pull all of Waiting and Someday out.
+    """
+    unfiled = set()
+    for list_name in LISTS:
+        try:
+            with lock:
+                for item in json.loads(remctl("show", list_name, "--json")):
+                    if item.get("list") != list_name or item.get("section"):
+                        continue
+                    uuid = str(item["deepLink"]).rsplit("/", 1)[-1]
+                    if uuid in seen:
+                        put(item, uuid, list_name, "Next")
+                    else:
+                        unfiled.add(uuid)
+        except (ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as e:
+            print(f"sweep of {list_name} stopped: {type(e).__name__}: {e}"[:300], flush=True)
+    return unfiled
+
+
+def sweep_forever() -> None:
+    seen: set[str] = set()
+    while True:
+        time.sleep(SWEEP_EVERY)
+        seen = sweep(seen)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -113,5 +153,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not re.fullmatch(r"[0-9a-f]{64}", os.environ["TOKEN_SHA256"]):
         raise SystemExit("TOKEN_SHA256 must be a sha256 in hex")
+    threading.Thread(target=sweep_forever, daemon=True).start()
     # Loopback only; `tailscale serve` is the way in (reminder-sections.nix).
     ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()

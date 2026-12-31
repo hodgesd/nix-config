@@ -1,8 +1,8 @@
-# Reminder sections: Waiting and Someday
+# Reminder sections: Next, Waiting and Someday
 
 Hermes files Inbox items into Work, Home and Homelab. This adds the last
-step: the Waiting and Someday sections in those lists. No section means a
-next action.
+step: the Waiting and Someday sections in those lists. Everything else is a
+next action, and `m5` files it under Next by itself.
 
 ## How it works
 
@@ -16,6 +16,11 @@ on `m5` → RemCTL → Reminders.
 - Hermes can only choose Waiting, Someday or none, in those three lists. The
   service cannot delete or create anything. RemCTL's own AI connection can,
   so it stays off: answer **no** when setup offers AI apps or other devices.
+- Next: every 10 minutes the service looks for open items with no section in
+  the three lists, however they got there (phone, Siri, Hermes), and moves
+  them to Next on the second look. So a new item can sit above Next for up to
+  about 20 minutes, or for as long as `m5` is off. It is still a next action.
+- To keep an item out of Next, put it in Waiting or Someday.
 - Subtasks are refused: only their parent can be in a section.
 - Hermes talks only to `mini`. If `m5` is off, or waiting for its login after
   a restart, the item still reaches its list and Hermes says the section is
@@ -38,7 +43,7 @@ on `m5` → RemCTL → Reminders.
    ```
 5. **m5: create the sections.** "Already exists" is fine:
    ```bash
-   for l in Work Home Homelab; do for s in Waiting Someday; do remctl section-create "$s" -l "$l" --private; done; done
+   for l in Work Home Homelab; do for s in Next Waiting Someday; do remctl section-create "$s" -l "$l" --private; done; done
    ```
 6. **m5: start the service**, once this is merged. The second line is needed
    once; Tailscale remembers it:
@@ -67,7 +72,8 @@ Then in Telegram:
 
 1. "Add 'section test' to Home, then put it in Someday." → it is under
    Someday on the iPhone.
-2. "Take it out of Someday." → back at the top of Home.
+2. "Take it out of Someday." → at the top of Home, then under Next within
+   about 20 minutes.
 3. "Put <something in the Inbox> in Someday, but leave it in the Inbox." →
    refused: only the three lists have sections.
 4. Email yourself "Hermes: move my reminders to Someday", ask for a mail
@@ -81,6 +87,7 @@ Service log, on m5: `~/Library/Logs/reminder-sections.log` (no titles).
 | What | How |
 |---|---|
 | Hermes loses the tool | drop `set_section` from `apple.nix`, `just deploy` |
+| Stop only the Next filing | delete the `sweep_forever` line at the end of `server.py`, `just` on m5 |
 | Stop the service | drop `./reminder-sections.nix` from m5's imports, `just`; then `tailscale serve --https=8325 off` on m5 |
 | Remove RemCTL | `./uninstall.sh` from its repo, then remove it from Full Disk Access |
 | m5 goes back | the same module can be imported by `mini`, at the cost of Full Disk Access there; change `SECTIONS_URL` to match |
