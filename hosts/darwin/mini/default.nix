@@ -92,6 +92,8 @@ in {
     command = toString (pkgs.writeScript "apple-mcp-start" ''
       #!/bin/bash
       set -eu
+      # Wait for sops (see podcast-listen.nix); all secrets appear at once.
+      for _ in {1..60}; do [ -r ${lib.escapeShellArg config.sops.secrets.apple-mcp-token.path} ] && break; /bin/sleep 1; done
       APPLE_MCP_TOKEN=$(cat ${lib.escapeShellArg config.sops.secrets.apple-mcp-token.path})
       export APPLE_MCP_TOKEN
       SECTIONS_TOKEN=$(cat ${lib.escapeShellArg config.sops.secrets.reminder-sections-token.path})
@@ -121,6 +123,8 @@ in {
     };
     script = ''
       set -eu
+      # Wait for sops (see podcast-listen.nix); all secrets appear at once.
+      for _ in {1..60}; do [ -r ${lib.escapeShellArg config.sops.secrets.vault-mcp-token.path} ] && break; /bin/sleep 1; done
       VAULT_MCP_TOKEN=$(cat ${lib.escapeShellArg config.sops.secrets.vault-mcp-token.path})
       export VAULT_MCP_TOKEN
       exec python3 ${./vault-mcp/server.py} ${lib.escapeShellArg vaultPath} 9102
