@@ -185,7 +185,8 @@ rebuild the mini.
   reminder, all or nothing.
 - A list name that two lists share is refused ("Family" today).
 - Still no delete, no list create/rename, no sections (EventKit has no
-  API for them). Email-driven actions stay barred by `hermes-policy.md`.
+  API for them; since 2026-12-31 `set_section` goes through m5, see
+  `reminder-sections.md`). Email-driven actions stay barred by `hermes-policy.md`.
 - The morning brief proposes a list for each Inbox item. Replying "go" to
   that message files them. The brief itself never moves anything.
 

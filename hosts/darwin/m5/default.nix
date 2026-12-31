@@ -9,7 +9,7 @@
 # loaded up. Nothing the household depends on may REQUIRE it. Hermes' bridges,
 # Whisper and the bill mover stay on the mini.
 {username, ...}: {
-  imports = [./ollama.nix ./fluidvoice.nix];
+  imports = [./ollama.nix ./fluidvoice.nix ./reminder-sections.nix];
 
   # FileVault is ON, unlike the retired studio: this Mac has an iCloud session
   # and personal files. So there is no autoLoginUser either (macOS ignores it

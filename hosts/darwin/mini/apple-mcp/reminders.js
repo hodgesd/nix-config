@@ -101,6 +101,8 @@ function save(r) {
 const OPS = {
   list: () => openReminders().map(show),
 
+  get: (q) => show(find(q.ref, openReminders())),
+
   create(q) {
     const r = $.EKReminder.reminderWithEventStore(store);
     r.calendar = listNamed(q.list);

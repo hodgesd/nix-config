@@ -60,3 +60,11 @@ creation_rules:
       - age:
           - *admin_hodgesd
           - *host_mbp
+  # The mini's token for the m5 section service (hosts/darwin/m5/
+  # reminder-sections.nix): own file so it could be created without
+  # decrypting mini.yaml. Same recipients as that file.
+  - path_regex: secrets/mini-reminder-sections\.yaml$
+    key_groups:
+      - age:
+          - *admin_hodgesd
+          - *host_mini
