@@ -16,14 +16,19 @@
 # hosts/darwin/mini/default.nix; a missing grant shows up as a tool error
 # or timeout, and the brief says "unavailable".
 #
+# Sections (Waiting, Someday) have no EventKit API, so set_section asks a
+# small service on m5 (hosts/darwin/m5/reminder-sections.nix) to do it.
+#
 # argv: [port]   env: APPLE_MCP_TOKEN (bearer, from sops),
-# REMINDERS_JS (path to reminders.js)
+# REMINDERS_JS (path to reminders.js), SECTIONS_TOKEN (bearer for m5)
 import asyncio
 import hmac
 import json
 import os
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import date, datetime, timedelta
 from itertools import groupby
 from typing import Any
@@ -40,6 +45,8 @@ ICALBUDDY = "/opt/homebrew/bin/icalBuddy"
 OSASCRIPT = "/usr/bin/osascript"
 # Passed in by the start script: Nix copies each file to its own store path.
 REMINDERS_JS = os.environ["REMINDERS_JS"]
+SECTIONS_URL = "https://m5.jaguar-duckbill.ts.net:8325/section"
+SECTIONS_TOKEN = os.environ["SECTIONS_TOKEN"]
 # GTD: ONE inbox, so creates default to Derrick's real Inbox list; other
 # existing lists are allowed (2026-12-30). The #hermes provenance marker
 # lives in the NOTES field (his call — titles stay clean; EventKit
@@ -194,6 +201,34 @@ def move_reminder(reminder: str, to_list: str) -> str:
     # reversible); the hermes-policy mail rule guards email-driven moves.
     r = _reminders("move", ref=reminder, list=to_list)
     return f"moved to {r['list']}: {r['title']} (from {r['was']})"
+
+
+@mcp.tool
+def set_section(reminder: str, section: str) -> str:
+    """Put one reminder in a section of the list it is in now, which must
+    be Work, Home or Homelab. section: Waiting | Someday | none (none =
+    a next action). Move it to its list first. reminder: an id from
+    list_reminders, or text in the title (refused if several match). Can
+    take up to a minute after a move. Reversible."""
+    r = _reminders("get", ref=reminder)
+    request = urllib.request.Request(
+        SECTIONS_URL,
+        data=json.dumps({"id": r["id"], "list": r["list"], "section": section}).encode(),
+        headers={"Authorization": f"Bearer {SECTIONS_TOKEN}", "Content-Type": "application/json"},
+    )
+    try:
+        # Longer than m5's own wait for iCloud plus its RemCTL calls.
+        with urllib.request.urlopen(request, timeout=100) as response:
+            was = json.load(response)["ok"]["was"]
+    except urllib.error.HTTPError as e:
+        # m5's own message; a 502 is `tailscale serve` with no service behind it.
+        text = e.read(500).decode(errors="replace")
+        raise ValueError(f"section not set, still in {r['list']}: {text}") from None
+    except OSError as e:
+        raise ValueError(
+            f"section not set, still in {r['list']}: m5 did not answer (off, waiting for its login, or slow): {e}"
+        ) from None
+    return f"{r['title']} [{r['list']}]: section {section} (was: {was})"
 
 
 @mcp.tool

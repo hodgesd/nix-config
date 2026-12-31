@@ -57,6 +57,13 @@ in {
       owner = username;
       mode = "0400";
     };
+    # What the Apple bridge shows m5 to set a reminder's section
+    # (hosts/darwin/m5/reminder-sections.nix holds only its hash).
+    secrets.reminder-sections-token = {
+      sopsFile = ../../../secrets/mini-reminder-sections.yaml;
+      owner = username;
+      mode = "0400";
+    };
   };
 
   # Phase 4: the Apple bridge (apple-mcp/server.py) — Reminders and the
@@ -87,6 +94,8 @@ in {
       set -eu
       APPLE_MCP_TOKEN=$(cat ${lib.escapeShellArg config.sops.secrets.apple-mcp-token.path})
       export APPLE_MCP_TOKEN
+      SECTIONS_TOKEN=$(cat ${lib.escapeShellArg config.sops.secrets.reminder-sections-token.path})
+      export SECTIONS_TOKEN
       export REMINDERS_JS=${./apple-mcp/reminders.js}
       exec python3 ${./apple-mcp/server.py} 9103
     '');

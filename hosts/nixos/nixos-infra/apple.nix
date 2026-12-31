@@ -6,7 +6,8 @@
 # (create; edit without attendees/recurrence; no delete — 2026-11-07);
 # reminders: create in any existing list (priority, repeat), move/snooze/
 # complete any one reminder by unique title or id, no delete
-# (2026-12-30) — all enforced in the server; this allowlist is
+# (2026-12-30), and Waiting/Someday sections through m5 (set_section,
+# 2026-12-31) — all enforced in the server; this allowlist is
 # defense-in-depth. Token handling identical to
 # vault.nix: ''${APPLE_MCP_TOKEN} placeholder, expanded from the
 # hermes-env dotenv at connect time, never in the store.
@@ -28,6 +29,7 @@
       "move_reminder"
       "snooze_reminder"
       "complete_reminders"
+      "set_section"
     ];
   };
 }
