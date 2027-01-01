@@ -89,13 +89,13 @@ in {
 
     brews =
       [
-        "mas" # keep brew's mas current; nix's pkgs.mas is only the PATH fallback
         # Phase 4 apple bridge: fast EventKit reads (events + reminders).
         # Deliberately brew, not nix (not in nixpkgs) — and the TCC grant
         # keys on this stable binary, surviving nix env rebuilds.
         "ical-buddy"
       ]
       ++ lib.optionals (!isServer) [
+        "mas" # keep brew's mas current; nix's pkgs.mas is only the PATH fallback
         # darwin/desktop/skhd.nix writes ~/.config/skhd/skhdrc and bootstraps
         # the service on every workstation Mac.
         "jackielii/tap/my-skhd"
@@ -108,8 +108,8 @@ in {
         "mactop" # Apple-Silicon per-core/GPU top
         "screenresolution"
       ];
-    taps = [
-      "jackielii/tap" # my-skhd; kept on the mini too, a tap alone installs nothing
+    taps = lib.optionals (!isServer) [
+      "jackielii/tap" # my-skhd
       # Kept from the 2026-08-30 mini cleanup (deliberately NOT untapped):
       "hpedrorodrigues/tools"
       "nikitabobko/tap"
@@ -213,44 +213,44 @@ in {
     # machine registry is the same fix the repo already uses for
     # laptop-only settings (see darwin/laptop-defaults.nix).
     masApps = lib.mkIf (!isServer) ({
-      "1Blocker" = 1365531024;
-      "Actions" = 1586435171;
-      "Airport Madness 3D Volume 2" = 1321684059;
-      "Calca" = 635758264;
-      "Drafts" = 1435957248;
-      "Fantastical" = 975937182;
-      "Goodnotes" = 1444383602;
-      "iMovie" = 408981434;
-      # Keynote/Numbers/Pages use Apple's newer unified store IDs (the
-      # current 15.x versions); the old 409183694/409203825/409201541
-      # receipts are stale 14.5 copies that cleanup is expected to remove.
-      "Keynote" = 361285480;
-      "MindNode" = 6446116532;
-      "Mona" = 1659154653;
-      "Numbers" = 361304891;
-      "Obsidian Web Clipper" = 6720708363;
-      "Okta Verify" = 490179405;
-      "OmniFocus" = 1346203938;
-      "Pages" = 361309726;
-      "PDF Expert" = 1055273043;
-      "RegEx Lab" = 1252988123;
-      "TestFlight" = 899247664;
-      "Unforgetful" = 6785630295;
-      "Xcode" = 497799835;
-    }
-    # `mas` cannot install these on a new Mac: four left the App Store, three
-    # are Apple Arcade games. One failure aborts the whole activation, so m5
-    # leaves them out. They stay listed for the other Macs because cleanup
-    # would uninstall any copy there, and `mas` could not put it back.
-    # To have one on m5, install it by hand, THEN list it for m5.
-    // lib.optionalAttrs (config.networking.hostName != "m5") {
-      "Affinity Photo" = 824183456;
-      "Affinity Publisher" = 881418622;
-      "BloonsTD6+" = 1584423325;
-      "Dynamo" = 1445910651;
-      "iThoughtsX" = 720669838;
-      "Mini Metro+" = 1550663539;
-      "The Lost City" = 1538650027;
-    });
+        "1Blocker" = 1365531024;
+        "Actions" = 1586435171;
+        "Airport Madness 3D Volume 2" = 1321684059;
+        "Calca" = 635758264;
+        "Drafts" = 1435957248;
+        "Fantastical" = 975937182;
+        "Goodnotes" = 1444383602;
+        "iMovie" = 408981434;
+        # Keynote/Numbers/Pages use Apple's newer unified store IDs (the
+        # current 15.x versions); the old 409183694/409203825/409201541
+        # receipts are stale 14.5 copies that cleanup is expected to remove.
+        "Keynote" = 361285480;
+        "MindNode" = 6446116532;
+        "Mona" = 1659154653;
+        "Numbers" = 361304891;
+        "Obsidian Web Clipper" = 6720708363;
+        "Okta Verify" = 490179405;
+        "OmniFocus" = 1346203938;
+        "Pages" = 361309726;
+        "PDF Expert" = 1055273043;
+        "RegEx Lab" = 1252988123;
+        "TestFlight" = 899247664;
+        "Unforgetful" = 6785630295;
+        "Xcode" = 497799835;
+      }
+      # `mas` cannot install these on a new Mac: four left the App Store, three
+      # are Apple Arcade games. One failure aborts the whole activation, so m5
+      # leaves them out. They stay listed for the other Macs because cleanup
+      # would uninstall any copy there, and `mas` could not put it back.
+      # To have one on m5, install it by hand, THEN list it for m5.
+      // lib.optionalAttrs (config.networking.hostName != "m5") {
+        "Affinity Photo" = 824183456;
+        "Affinity Publisher" = 881418622;
+        "BloonsTD6+" = 1584423325;
+        "Dynamo" = 1445910651;
+        "iThoughtsX" = 720669838;
+        "Mini Metro+" = 1550663539;
+        "The Lost City" = 1538650027;
+      });
   };
 }

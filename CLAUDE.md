@@ -150,7 +150,8 @@ nix. The mini has none.
 
 **Cross-platform core:** `hosts/common/common-packages.nix` (top list).
 Heavyweight dev/media tools belong in the darwin-only block at the bottom
-(`lib.optionals (machine.type == "darwin")`) — NixOS servers keep a lean closure.
+(`lib.optionals (machine.type == "darwin" && machine.primaryUse != "server")`) —
+NixOS servers and the mini keep a lean closure.
 
 **Darwin-only:** `hosts/common/darwin/packages.nix`
 
