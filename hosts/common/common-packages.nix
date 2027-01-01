@@ -51,16 +51,26 @@
 
       # Misc
       figurine # Pretty print text banners (shell banner uses it)
-
-      # Containers
+    ]
+    ++ lib.optionals (machine.primaryUse != "server") [
+      # Containers; the mini runs none
       lazydocker # Docker TUI
     ]
     ++ lib.optionals (machine.type == "darwin") [
+      act # Run GitHub Actions locally
+      go # Go programming language
+      # Secrets editing (Macs are the sops editors; the VM only decrypts
+      # via sops-nix). ssh-to-age converts a host key to a recipient when
+      # rotating .sops.yaml after a VM reinstall.
+      sops
+      ssh-to-age
+    ]
+    # Workstation Macs only. The mini's jobs carry their own copies of what
+    # they need (whisper-stt: ffmpeg; billfiler: poppler-utils).
+    ++ lib.optionals (machine.type == "darwin" && machine.primaryUse != "server") [
       unstablePkgs.yt-dlp
 
-      act # Run GitHub Actions locally
       ansible # Configuration management tool
-      go # Go programming language
       ipmitool # Manage IPMI-enabled devices
       nixpkgs-fmt # Nix code formatter
       nmap # Network scanner and mapper
@@ -71,10 +81,5 @@
       poppler-utils
       qemu # Hardware virtualization
       skopeo # Work with remote container images
-      # Secrets editing (Macs are the sops editors; the VM only decrypts
-      # via sops-nix). ssh-to-age converts a host key to a recipient when
-      # rotating .sops.yaml after a VM reinstall.
-      sops
-      ssh-to-age
     ];
 }
