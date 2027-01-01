@@ -236,6 +236,9 @@ in {
           # straight to the port (8090, set in hn-summaries.nix). [BODY].ok
           # proves the app answered, not just that the socket is open.
           (http "nixos-infra" "hn-summaries" "http://nixos-infra-1.jaguar-duckbill.ts.net:8090/healthz" ["[BODY].ok == true"])
+          # bball (8092, set in bball.nix): red after the plugin failed to answer a
+          # Shortcut. The check never runs the plugin itself.
+          (http "nixos-infra" "bball" "http://nixos-infra-1.jaguar-duckbill.ts.net:8092/healthz" ["[BODY].ok == true"])
           # Public name: DNS + nginx + the LE cert + the app in one poll.
           (http "nixos-infra" "easy-afd" "https://afd.hdgs.me/healthz" [certValid])
           # Static site (bj-drill.nix): the title proves nginx is serving

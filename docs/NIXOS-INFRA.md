@@ -32,6 +32,7 @@ is documented in [HP-MINI.md](HP-MINI.md).
 | `hn-summaries` | `hn-summaries.nix` | Shared Hacker News discussion summaries for the Macs' daily_news plugin (:8090, tailnet-only): SQLite cache → HN Companion → one OpenRouter call per story, daily cap, cost ledger in the journal. See [docs/HN-SUMMARIES.md](HN-SUMMARIES.md) | always |
 | `hn-summaries-warm` | `hn-summaries.nix` | Summarises the current HN front page into that cache so Mac refreshes are cache hits | every 30 min |
 | `hn-summaries-lobsters` | `hn-summaries.nix` | Has m5's Qwen4 summarise new Lobste.rs and news-section articles into the same cache; skipped when m5 is off or busy | 4× a day |
+| `bball` | `bball.nix` | Local basketball games as text for the iPhone Shortcuts "Local games" (`/today`) and "Ask Hoops" (`/week`) (:8092, tailnet-only): runs the pinned SwiftBar plugin, keeps each answer 10 min | always |
 | `notify-failure@<unit>` | `gatus.nix` | `OnFailure=` target: pages ntfy (`gatus` topic) with the failed unit's last error lines. Used by `easy-afd-refresh` | when a unit that opts in fails |
 | `hc-heartbeat` | `healthchecks.nix` | Checks in with healthchecks.io (off-site dead-man for this VM) | every 5 min |
 | `hc-ntfy` | `healthchecks.nix` | Checks in with a second healthchecks.io check only while ntfy's `/v1/health` is healthy (alerts when the alerter is down) | every 5 min |

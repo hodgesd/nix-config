@@ -33,6 +33,7 @@
     ./hn-summaries.nix
     ./agent-workbench.nix
     ./podcast.nix
+    ./bball.nix
   ];
 
   # Secrets: decrypted at activation by sops-nix into /run/secrets (tmpfs)
