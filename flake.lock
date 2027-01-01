@@ -3,11 +3,11 @@
     "billfiler": {
       "flake": false,
       "locked": {
-        "lastModified": 1798826295,
-        "narHash": "sha256-DKLaLwtvJoqYSnkt38H/15kESVV/XhhtP8ohOKo1Jcc=",
+        "lastModified": 1798829189,
+        "narHash": "sha256-z1JglDKV1KFgoaPo8TE01hAG2D4CShptBhp/tTLjYlQ=",
         "ref": "main",
-        "rev": "5549f703db01fc786d6d06b84ea6ac88f69c9c67",
-        "revCount": 15,
+        "rev": "26e45e30ec36f038954fc7f669a5b5b9b18539c1",
+        "revCount": 19,
         "type": "git",
         "url": "ssh://git@github.com/hodgesd/billfiler"
       },
