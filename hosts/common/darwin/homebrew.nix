@@ -228,7 +228,6 @@ in {
         "MindNode" = 6446116532;
         "Mona" = 1659154653;
         "Numbers" = 361304891;
-        "Obsidian Web Clipper" = 6720708363;
         "Okta Verify" = 490179405;
         "OmniFocus" = 1346203938;
         "Pages" = 361309726;
