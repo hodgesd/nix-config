@@ -26,6 +26,10 @@
         HostName = "nixos-infra-1";
         User = "agent";
       };
+      # The mini's account is derrickhodges, not hodgesd (lib/machines.nix), so
+      # `ssh mini` needs the user supplied. An explicit user still wins:
+      # `ssh t3agent@mini` is unaffected.
+      mini.User = "derrickhodges";
       # Skip host-key prompts only on the LAN and the tailnet, where hosts
       # get reprovisioned; everything else keeps normal strict checking.
       "192.168.1.* *.ts.net" = {
@@ -38,7 +42,7 @@
       # The old implicit HM defaults, kept verbatim. Ordered after the
       # specific blocks: ssh takes the first value it finds, so `Host *`
       # must stay last or its UserKnownHostsFile would shadow the LAN one.
-      "*" = lib.hm.dag.entryAfter ["github.com" "workbench" "192.168.1.* *.ts.net"] {
+      "*" = lib.hm.dag.entryAfter ["github.com" "workbench" "mini" "192.168.1.* *.ts.net"] {
         ForwardAgent = "no";
         AddKeysToAgent = "no";
         Compression = "no";
