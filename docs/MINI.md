@@ -15,7 +15,9 @@ the unlock screen.
 
 1. **mini**, System Settings → General → Software Update: **Beta Updates** is
    **Off**. Then install the update.
-2. At the unlock screen, type the password and let it reach the desktop.
+2. Log in and let it reach the desktop. The 27.3.1 update came back with the
+   disk already unlocked, so Screen Sharing from a Mac on the LAN was enough.
+   Don't count on that: be ready to type the password at the mini.
 3. Run [the checks](#check-it-is-back). Tailscale can take several minutes to
    return after the login (about 6 on 2027-01-02, updating to 27.3.1).
 
@@ -36,9 +38,10 @@ ssh -t derrickhodges@mini sudo fdesetup authrestart
 
 ## Unlock it remotely
 
-**Not tested.** Try it at the rack before relying on it. Apple describes the
-SSH step in `man apple_ssh_and_filevault`; the rest is how it should fit
-together here.
+**Steps 1 and 2 are not tested.** Try them at the rack before relying on this.
+Apple describes the SSH step in `man apple_ssh_and_filevault`. Step 3, logging
+in over Screen Sharing before Tailscale is up, worked from the LAN on
+2027-01-02.
 
 Tailscale is not running yet at the unlock screen, so go through
 `nixos-infra`, which is on the same LAN. macOS 26 and later can
