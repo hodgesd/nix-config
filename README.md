@@ -92,6 +92,7 @@ aborts before any service restarts. Edit with `sops secrets/<host>.yaml`.
 | set up or use the local model server | [docs/M5.md](docs/M5.md) |
 | operate or recover the homelab | [docs/NIXOS-INFRA.md](docs/NIXOS-INFRA.md), [status board](https://status.jaguar-duckbill.ts.net) |
 | rebuild or check the Proxmox host | [docs/HP-MINI.md](docs/HP-MINI.md) |
+| limit who can open the rack's KVM | [docs/KVM-POLICY.md](docs/KVM-POLICY.md) |
 | work on Hermes | [docs/hermes/](docs/hermes/) |
 | Home Assistant, HN summaries, the Gatus decision | [HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md), [HN-SUMMARIES.md](docs/HN-SUMMARIES.md), [GATUS-EVAL.md](docs/GATUS-EVAL.md) |
 | CI, Cachix, Renovate | [.github/workflows/README.md](.github/workflows/README.md) |
