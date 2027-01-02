@@ -19,8 +19,11 @@ the unlock screen.
 3. Run [the checks](#check-it-is-back). Tailscale can take several minutes to
    return after the login (about 6 on 2027-01-02, updating to 27.3.1).
 
-Updates are not installed automatically, on purpose, so this is the only way
-security fixes arrive.
+4. **mini**, Software Update → ⓘ beside Automatic Updates: turn off installing
+   macOS updates. The 27.3.1 update had switched it back on.
+
+Automatic installs should stay off: one could restart the mini into the unlock
+screen with nobody there. That makes this the only way security fixes arrive.
 
 ## Restart without an update
 
