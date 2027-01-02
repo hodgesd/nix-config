@@ -1,8 +1,8 @@
 # KVM access policy (Tailscale)
 
-**Status: draft, not applied.** The policy lives in the
+**Status: live since 2027-01-02.** The policy lives in the
 [admin console](https://login.tailscale.com/admin/acls); nothing in this repo
-deploys it. Change this line once it is live.
+deploys it, so change both together.
 
 The rack's KVM is a keyboard and screen on every machine in it, so only the
 phone, the iPad and the Macs (`mbp`, `m5`, `mini`, `air`) should be able to open
@@ -78,7 +78,7 @@ Replace the `*_IP` placeholders with Tailscale IPv4 addresses
 }
 ```
 
-## Apply
+## Apply from scratch
 
 Do this at `mbp` or `m5`, with the KVM open in a tab.
 
