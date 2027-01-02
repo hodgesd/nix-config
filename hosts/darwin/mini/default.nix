@@ -35,8 +35,8 @@ in {
   # imply reboots are handled when they are not.
   #
   # Consequence, worth knowing before you reboot this box:
-  #   - Planned reboots: `sudo fdesetup authrestart` pre-authorizes the
-  #     unlock, so the mini comes back to a live session unattended.
+  #   - Planned reboots: `sudo fdesetup authrestart` skips the unlock screen
+  #     once, but someone still has to log in (docs/MINI.md).
   #   - Unexpected power cut: it stops at the unlock screen and the bridges
   #     stay down until someone types the password. Gatus on nixos-infra
   #     pings this box and the Hermes sentinel checks the bridges, so ntfy

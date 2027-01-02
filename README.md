@@ -90,6 +90,7 @@ aborts before any service restarts. Edit with `sops secrets/<host>.yaml`.
 | set up or migrate a Mac, run the audits | [docs/MAC-SETUP.md](docs/MAC-SETUP.md) |
 | change packages, macOS defaults, hotkeys, Homebrew | [docs/CUSTOMIZATION.md](docs/CUSTOMIZATION.md), [docs/HOMEBREW.md](docs/HOMEBREW.md) |
 | set up or use the local model server | [docs/M5.md](docs/M5.md) |
+| update, restart or unlock the mini | [docs/MINI.md](docs/MINI.md) |
 | operate or recover the homelab | [docs/NIXOS-INFRA.md](docs/NIXOS-INFRA.md), [status board](https://status.jaguar-duckbill.ts.net) |
 | rebuild or check the Proxmox host | [docs/HP-MINI.md](docs/HP-MINI.md) |
 | limit who can open the rack's KVM | [docs/KVM-POLICY.md](docs/KVM-POLICY.md) |
