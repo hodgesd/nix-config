@@ -149,18 +149,22 @@ in {
       fi
     '';
 
-    # Auto-start at login (nix-darwin)
+    # Open SwiftBar once at login (nix-darwin). It goes through `open`, which
+    # does nothing when SwiftBar is already running, and has no KeepAlive:
+    # running the binary with KeepAlive raced SwiftBar's own updater, which
+    # relaunches the app after an update, and left two copies running.
     launchd.agents.swiftbar = mkIf (cfg.autostart && (cfg.package != null || cfg.appPath != null)) {
       enable = true;
       config = {
         ProgramArguments = [
+          "/usr/bin/open"
+          "-g"
           (
             if cfg.package != null
-            then "${cfg.package}/Applications/SwiftBar.app/Contents/MacOS/SwiftBar"
-            else "${cfg.appPath}/Contents/MacOS/SwiftBar"
+            then "${cfg.package}/Applications/SwiftBar.app"
+            else cfg.appPath
           )
         ];
-        KeepAlive = true;
         RunAtLoad = true;
       };
     };
