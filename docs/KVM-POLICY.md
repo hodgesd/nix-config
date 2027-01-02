@@ -5,8 +5,8 @@
 deploys it. Change this line once it is live.
 
 The rack's KVM is a keyboard and screen on every machine in it, so only the
-phone, the iPad, `mbp` and `m5` should be able to open it. Everything else on
-the tailnet keeps the access it has today.
+phone, the iPad and the Macs (`mbp`, `m5`, `mini`, `air`) should be able to open
+it. Everything else on the tailnet keeps the access it has today.
 
 This covers the tailnet only. Access over the LAN is up to the UniFi firewall.
 
@@ -28,6 +28,8 @@ Replace the `*_IP` placeholders with Tailscale IPv4 addresses
     "kvm-ipad":  "IPAD_IP",
     "kvm-mbp":   "MBP_IP",
     "kvm-m5":    "M5_IP",
+    "kvm-mini":  "MINI_IP",
+    "kvm-air":   "AIR_IP",
   },
 
   // Replaces the allow-all rule. Rules only ever add access, so leaving the
@@ -51,7 +53,8 @@ Replace the `*_IP` placeholders with Tailscale IPv4 addresses
     },
     {
       // The KVM is a keyboard and screen on every machine in the rack.
-      "src": ["kvm-phone", "kvm-ipad", "kvm-mbp", "kvm-m5"],
+      // kvm-mini also lets in the T3 agent that runs on the mini.
+      "src": ["kvm-phone", "kvm-ipad", "kvm-mbp", "kvm-m5", "kvm-mini", "kvm-air"],
       "dst": ["tag:kvm"],
       "ip":  ["*"],
     },
@@ -63,6 +66,8 @@ Replace the `*_IP` placeholders with Tailscale IPv4 addresses
     {"src": "kvm-ipad",  "accept": ["tag:kvm:443"]},
     {"src": "kvm-mbp",   "accept": ["tag:kvm:443", "tag:homelab:22"]},
     {"src": "kvm-m5",    "accept": ["tag:kvm:443"]},
+    {"src": "kvm-mini",  "accept": ["tag:kvm:443"]},
+    {"src": "kvm-air",   "accept": ["tag:kvm:443"]},
     // nixos-infra and its sidecars: Hermes runs there.
     {"src": "tag:homelab", "accept": ["kvm-m5:11434"], "deny": ["tag:kvm:443", "tag:kvm:22"]},
     {"src": "tag:podcast", "deny": ["tag:kvm:443"]},
@@ -78,9 +83,11 @@ Replace the `*_IP` placeholders with Tailscale IPv4 addresses
 Do this at `mbp` or `m5`, with the KVM open in a tab.
 
 1. Copy the current policy somewhere safe.
-2. Merge in `tagOwners` and `hosts`, then save.
-3. Machines → `glkvm` → Edit ACL tags → `tag:kvm`. It should still open.
-4. Replace the allow-all rule (an `acls` or `grants` entry with `*` for source
+2. Sign `air` back in to Tailscale first if its login has expired, then use the
+   address it shows.
+3. Merge in `tagOwners` and `hosts`, then save.
+4. Machines → `glkvm` → Edit ACL tags → `tag:kvm`. It should still open.
+5. Replace the allow-all rule (an `acls` or `grants` entry with `*` for source
    and destination) with the two grants, add `tests`, then save. Leave `ssh`,
    `nodeAttrs` and the other tags alone. If the policy has narrower rules
    too, check that none of them reaches the KVM.
@@ -91,7 +98,7 @@ Do this at `mbp` or `m5`, with the KVM open in a tab.
 - From `t3-code` and `nixos-infra`: `nc -zvw3 glkvm 443` times out.
 - Gatus stays green, and the podcast feed still loads.
 
-If one of the four allowed devices is re-added to the tailnet, it gets a new
+If one of the allowed devices is re-added to the tailnet, it gets a new
 address and loses the KVM until `hosts` is updated.
 
 ## Undo
