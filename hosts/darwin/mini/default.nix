@@ -152,4 +152,10 @@ in {
   # garbles zsh's line redraws. Ghostty.app's own copy lives in the app
   # bundle, which SSH logins never search. Same fix as the NixOS hosts.
   environment.systemPackages = [pkgs.ghostty-bin.terminfo];
+
+  # Download macOS updates but never install them unattended: the restart can
+  # stop at the FileVault screen and take the bridges down. Nix sets this only
+  # on activation, and a macOS update can turn it back on (27.3.1 did), so
+  # check it after updating by hand: docs/MINI.md.
+  system.defaults.SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false;
 }
