@@ -182,9 +182,8 @@ default, and the voice the speed above was measured with. Change it in
 
 Recorded so it can be redone after a rebuild or a key rotation.
 
-1. **Tailscale ACL** (admin console → Access controls). The policy is
-   allow-all, so only the tag and its Funnel attribute were added, next to
-   the existing `tag:cmy` entries:
+1. **Tailscale ACL** (admin console → Access controls). The tag
+   and its Funnel attribute sit next to the existing `tag:cmy` entries:
 
    ```jsonc
    "tagOwners": {
@@ -196,9 +195,10 @@ Recorded so it can be redone after a rebuild or a key rotation.
    ],
    ```
 
-   If the policy ever stops being allow-all, the phones, Macs (the mini's
-   `#listen` watcher) and nixos-infra (Gatus, `tag:homelab`) need tcp/443
-   on the `podcast-intake` node.
+   The phones, Macs (the mini's `#listen` watcher) and nixos-infra (Gatus,
+   `tag:homelab`) need tcp/443 on the `podcast-intake` node. The general
+   grant in [KVM-POLICY.md](KVM-POLICY.md) covers it; keep `tag:podcast` in
+   that grant's lists.
 
 2. **Auth key** (admin console → Settings → Keys → Generate auth key):
    not reusable, not ephemeral, tag `tag:podcast`, 7-day expiry (it only
